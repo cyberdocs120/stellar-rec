@@ -86,7 +86,6 @@ pub fn read_authorized_minter(env: &Env) -> Address {
         .unwrap()
 }
 
-#[allow(dead_code)]
 pub fn has_authorized_minter(env: &Env) -> bool {
     env.storage().instance().has(&authorized_minter_key())
 }

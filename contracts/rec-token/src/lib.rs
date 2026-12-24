@@ -125,6 +125,9 @@ impl RecTokenContract {
         vintage_year: u32,
         metadata_uri: Bytes,
     ) -> u64 {
+        if !has_authorized_minter(&env) {
+            panic_with_error!(&env, RecTokenError::Unauthorized);
+        }
         let minter = read_authorized_minter(&env);
         minter.require_auth();
 
@@ -265,8 +268,11 @@ impl RecTokenContract {
     // ---------- Tokens By Owner ----------
 
     pub fn tokens_by_owner(env: Env, owner: Address, start: u64, limit: u64) -> Vec<u64> {
-        let counter = read_token_id_counter(&env);
         let mut result: Vec<u64> = Vec::new(&env);
+        if limit == 0 {
+            return result;
+        }
+        let counter = read_token_id_counter(&env);
         let mut found = 0u64;
 
         for token_id in 1..=counter {
@@ -275,7 +281,7 @@ impl RecTokenContract {
             }
             let token = read_token(&env, token_id);
             if token.owner == owner && token.metadata.state == RecState::Active {
-                if found >= start && result.len() < limit as u32 {
+                if found >= start && (result.len() as u64) < limit {
                     result.push_back(token_id);
                 }
                 found += 1;

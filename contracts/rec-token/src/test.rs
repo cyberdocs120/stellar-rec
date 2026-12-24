@@ -317,3 +317,58 @@ fn test_admin_functions() {
     client.transfer_admin(&new_admin);
     assert_eq!(client.admin(), new_admin);
 }
+
+#[test]
+#[should_panic(expected = "Error(Contract, #1)")]
+fn test_mint_without_authorized_minter_rejected() {
+    let env = Env::default();
+    let admin = Address::generate(&env);
+    let receiver = Address::generate(&env);
+    env.mock_all_auths();
+    let contract_id = env.register(RecTokenContract, (&admin,));
+    let client = RecTokenContractClient::new(&env, &contract_id);
+
+    client.mint(
+        &receiver,
+        &make_asset_id(&env),
+        &1234567890u64,
+        &FuelType::Solar,
+        &2026u32,
+        &make_metadata_uri(&env),
+    );
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #1)")]
+fn test_revoke_minter_blocks_mint() {
+    setup_env!(env, client, _admin, _minter, receiver);
+    client.revoke_minter();
+
+    client.mint(
+        &receiver,
+        &make_asset_id(&env),
+        &1234567890u64,
+        &FuelType::Solar,
+        &2026u32,
+        &make_metadata_uri(&env),
+    );
+}
+
+#[test]
+fn test_tokens_by_owner_zero_limit_and_out_of_range_start() {
+    setup_env!(env, client, _admin, _minter, receiver);
+    client.mint(
+        &receiver,
+        &make_asset_id(&env),
+        &1234567890u64,
+        &FuelType::Solar,
+        &2026u32,
+        &make_metadata_uri(&env),
+    );
+
+    let empty = client.tokens_by_owner(&receiver, &0, &0);
+    assert_eq!(empty.len(), 0);
+
+    let oob = client.tokens_by_owner(&receiver, &5, &10);
+    assert_eq!(oob.len(), 0);
+}
