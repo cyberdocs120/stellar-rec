@@ -595,4 +595,91 @@ mod tests {
         }));
         assert!(result.is_err());
     }
+
+    #[test]
+    fn test_cfd_cancel_pending_lifecycle() {
+        let env = Env::default();
+        let protocol = setup_protocol(&env);
+        let producer = Address::generate(&env);
+        let strike = 40_000_000i128;
+        let qty = 5_000u64;
+        let expiry = env.ledger().timestamp() + 86_400;
+        let collateral = (qty as i128) * strike * 1_500 / 10_000;
+
+        let pos_id =
+            protocol
+                .market_client
+                .open_cfd(&producer, &strike, &qty, &expiry, &collateral);
+        protocol.market_client.cancel_cfd(&producer, &pos_id);
+
+        let position = protocol.market_client.get_cfd(&pos_id);
+        assert_eq!(position.state, PositionState::Expired);
+        assert_eq!(position.collateral_a, 0);
+    }
+
+    #[test]
+    fn test_multi_oracle_threshold_and_duplicate_sig_rejected() {
+        let env = Env::default();
+        let protocol = setup_protocol(&env);
+
+        let (sk1, pk1) = oracle_key(&env, 11);
+        let (sk2, pk2) = oracle_key(&env, 22);
+        let op2 = Address::generate(&env);
+
+        protocol
+            .oracle_client
+            .register_oracle(&pk1, &make_uri(&env), &protocol.oracle_operator);
+        protocol
+            .oracle_client
+            .register_oracle(&pk2, &make_uri(&env), &op2);
+        protocol
+            .oracle_client
+            .deposit_bond(&pk1, &100_000_000_000i128);
+        protocol
+            .oracle_client
+            .deposit_bond(&pk2, &100_000_000_000i128);
+        protocol.oracle_client.set_threshold(&2u32, &2u32);
+
+        let meter_id = make_bytes_n(&env, 7);
+        let asset_id = make_bytes_n(&env, 8);
+        protocol
+            .oracle_client
+            .set_meter(&meter_id, &protocol.generator, &asset_id, &1_000u64);
+
+        let mwh = 100u64;
+        let ts = 1_704_067_200u64;
+        let (_, sig1, _) = signed_reading(&env, &sk1, &meter_id, mwh, ts);
+        let (_, sig2, _) = signed_reading(&env, &sk2, &meter_id, mwh, ts);
+
+        // Duplicate signature from oracle 1 must be rejected
+        let dup_res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            protocol.oracle_client.submit_reading(
+                &meter_id,
+                &mwh,
+                &ts,
+                &vec![
+                    &env,
+                    (pk1.clone(), sig1.clone()),
+                    (pk1.clone(), sig1.clone()),
+                ],
+                &0u32,
+                &2026u32,
+                &make_uri(&env),
+            );
+        }));
+        assert!(dup_res.is_err());
+
+        // Distinct 2-of-2 signatures succeed and mint a REC token
+        let token_id = protocol.oracle_client.submit_reading(
+            &meter_id,
+            &mwh,
+            &ts,
+            &vec![&env, (pk1, sig1), (pk2, sig2)],
+            &0u32,
+            &2026u32,
+            &make_uri(&env),
+        );
+        assert_eq!(token_id, 1);
+        assert_eq!(protocol.rec_client.owner_of(&token_id), protocol.generator);
+    }
 }
