@@ -1,6 +1,6 @@
-use soroban_sdk::{symbol_short, Address, Bytes, Env, Symbol};
+use soroban_sdk::{symbol_short, Address, Bytes, Env, Symbol, Vec};
 
-use crate::types::{CfDPosition, Order};
+use crate::types::{CfDPosition, Order, OrderSide};
 
 const TTL_THRESHOLD: u32 = 17_280;
 const TTL_BUMP: u32 = 518_400;
@@ -145,6 +145,49 @@ pub fn read_order(env: &Env, order_id: u64) -> Order {
 pub fn has_order(env: &Env, order_id: u64) -> bool {
     let key = order_storage_key(env, order_id);
     env.storage().persistent().has(&key)
+}
+
+// ---------- Open Order Index (per side) ----------
+
+fn open_orders_key(env: &Env, side: OrderSide) -> Bytes {
+    let mut key = Bytes::new(env);
+    key.push_back(0x11);
+    key.push_back(match side {
+        OrderSide::Buy => 0,
+        OrderSide::Sell => 1,
+    });
+    key
+}
+
+pub fn read_open_orders(env: &Env, side: OrderSide) -> Vec<u64> {
+    let key = open_orders_key(env, side);
+    env.storage()
+        .persistent()
+        .get(&key)
+        .unwrap_or(Vec::new(env))
+}
+
+fn write_open_orders(env: &Env, side: OrderSide, ids: &Vec<u64>) {
+    let key = open_orders_key(env, side);
+    env.storage().persistent().set(&key, ids);
+    bump_persistent(env, &key);
+}
+
+pub fn add_open_order(env: &Env, side: OrderSide, order_id: u64) {
+    let mut ids = read_open_orders(env, side);
+    ids.push_back(order_id);
+    write_open_orders(env, side, &ids);
+}
+
+pub fn remove_open_order(env: &Env, side: OrderSide, order_id: u64) {
+    let mut ids = read_open_orders(env, side);
+    for i in 0..ids.len() {
+        if ids.get(i).unwrap() == order_id {
+            ids.remove(i);
+            write_open_orders(env, side, &ids);
+            return;
+        }
+    }
 }
 
 // ---------- CfD Position Storage ----------

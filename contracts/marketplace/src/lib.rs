@@ -251,6 +251,7 @@ impl MarketplaceContract {
             status: OrderStatus::Open,
         };
         write_order(&env, counter, &order);
+        add_open_order(&env, side, counter);
 
         env.events().publish(
             (symbol_short!("mkt"), symbol_short!("plac")),
@@ -281,6 +282,7 @@ impl MarketplaceContract {
 
         order.status = OrderStatus::Cancelled;
         write_order(&env, order_id, &order);
+        remove_open_order(&env, order.side, order_id);
 
         env.events()
             .publish((symbol_short!("mkt"), symbol_short!("canc")), (order_id,));
@@ -363,9 +365,11 @@ impl MarketplaceContract {
 
         if buy.remaining_qty == 0 {
             buy.status = OrderStatus::Filled;
+            remove_open_order(&env, OrderSide::Buy, buy_id);
         }
         if sell.remaining_qty == 0 {
             sell.status = OrderStatus::Filled;
+            remove_open_order(&env, OrderSide::Sell, sell_id);
         }
 
         write_order(&env, buy_id, &buy);

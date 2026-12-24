@@ -164,6 +164,7 @@ impl RecTokenContract {
 
         let count = read_owner_count(&env, &to) + 1;
         write_owner_count(&env, &to, count);
+        add_owner_token(&env, &to, token_id);
 
         let supply = read_total_supply(&env) + 1;
         write_total_supply(&env, supply);
@@ -206,6 +207,11 @@ impl RecTokenContract {
         let to_count = read_owner_count(&env, &to) + 1;
         write_owner_count(&env, &to, to_count);
 
+        if from != to {
+            remove_owner_token(&env, &from, token_id);
+            add_owner_token(&env, &to, token_id);
+        }
+
         env.events().publish(
             (symbol_short!("rec"), symbol_short!("xfer")),
             (token_id, from, to),
@@ -242,6 +248,7 @@ impl RecTokenContract {
 
         let count = read_owner_count(&env, &token.owner);
         write_owner_count(&env, &token.owner, count.saturating_sub(1));
+        remove_owner_token(&env, &token.owner, token_id);
 
         let supply = read_total_supply(&env);
         write_total_supply(&env, supply.saturating_sub(1));
@@ -278,20 +285,15 @@ impl RecTokenContract {
         if limit == 0 {
             return result;
         }
-        let counter = read_token_id_counter(&env);
-        let mut found = 0u64;
+        let tokens = read_owner_tokens(&env, &owner);
+        let total = tokens.len() as u64;
+        if start >= total {
+            return result;
+        }
 
-        for token_id in 1..=counter {
-            if !has_token(&env, token_id) {
-                continue;
-            }
-            let token = read_token(&env, token_id);
-            if token.owner == owner && token.metadata.state == RecState::Active {
-                if found >= start && (result.len() as u64) < limit {
-                    result.push_back(token_id);
-                }
-                found += 1;
-            }
+        let end = start.saturating_add(limit).min(total);
+        for i in (start as u32)..(end as u32) {
+            result.push_back(tokens.get(i).unwrap());
         }
 
         result

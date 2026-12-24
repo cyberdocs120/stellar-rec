@@ -1,4 +1,4 @@
-use soroban_sdk::{symbol_short, Address, Bytes, BytesN, Env, Map, Symbol};
+use soroban_sdk::{symbol_short, xdr::ToXdr, Address, Bytes, BytesN, Env, Map, Symbol, Vec};
 
 use crate::types::RetirementReceipt;
 
@@ -195,4 +195,32 @@ pub fn read_retired_token(env: &Env, token_id: u64) -> Option<BytesN<32>> {
 pub fn has_retired_token(env: &Env, token_id: u64) -> bool {
     let key = token_retirement_key(env, token_id);
     env.storage().persistent().has(&key)
+}
+
+// ---------- Per-wallet receipt index ----------
+
+fn wallet_receipts_key(env: &Env, wallet: &Address) -> Bytes {
+    let mut key = Bytes::new(env);
+    key.push_back(0x03);
+    let wallet_bytes = wallet.to_xdr(env);
+    for i in 0..wallet_bytes.len() {
+        key.push_back(wallet_bytes.get(i).unwrap());
+    }
+    key
+}
+
+pub fn read_wallet_receipts(env: &Env, wallet: &Address) -> Vec<BytesN<32>> {
+    let key = wallet_receipts_key(env, wallet);
+    env.storage()
+        .persistent()
+        .get(&key)
+        .unwrap_or(Vec::new(env))
+}
+
+pub fn add_wallet_receipt(env: &Env, wallet: &Address, receipt_id: &BytesN<32>) {
+    let key = wallet_receipts_key(env, wallet);
+    let mut receipts = read_wallet_receipts(env, wallet);
+    receipts.push_back(receipt_id.clone());
+    env.storage().persistent().set(&key, &receipts);
+    bump_persistent(env, &key);
 }

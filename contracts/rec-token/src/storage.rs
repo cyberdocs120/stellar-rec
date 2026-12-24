@@ -1,4 +1,4 @@
-use soroban_sdk::{symbol_short, xdr::ToXdr, Address, Bytes, Env, Symbol};
+use soroban_sdk::{symbol_short, xdr::ToXdr, Address, Bytes, Env, Symbol, Vec};
 
 use crate::types::RecTokenValue;
 
@@ -184,4 +184,47 @@ pub fn write_owner_count(env: &Env, owner: &Address, count: u64) {
 pub fn read_owner_count(env: &Env, owner: &Address) -> u64 {
     let key = owner_count_key(env, owner);
     env.storage().persistent().get(&key).unwrap_or(0)
+}
+
+// ---------- Per-owner active token index ----------
+
+fn owner_tokens_key(env: &Env, owner: &Address) -> Bytes {
+    let mut key = Bytes::new(env);
+    key.push_back(0x03);
+    let owner_bytes = owner.to_xdr(env);
+    for i in 0..owner_bytes.len() {
+        key.push_back(owner_bytes.get(i).unwrap());
+    }
+    key
+}
+
+pub fn read_owner_tokens(env: &Env, owner: &Address) -> Vec<u64> {
+    let key = owner_tokens_key(env, owner);
+    env.storage()
+        .persistent()
+        .get(&key)
+        .unwrap_or(Vec::new(env))
+}
+
+fn write_owner_tokens(env: &Env, owner: &Address, tokens: &Vec<u64>) {
+    let key = owner_tokens_key(env, owner);
+    env.storage().persistent().set(&key, tokens);
+    bump_persistent(env, &key);
+}
+
+pub fn add_owner_token(env: &Env, owner: &Address, token_id: u64) {
+    let mut tokens = read_owner_tokens(env, owner);
+    tokens.push_back(token_id);
+    write_owner_tokens(env, owner, &tokens);
+}
+
+pub fn remove_owner_token(env: &Env, owner: &Address, token_id: u64) {
+    let mut tokens = read_owner_tokens(env, owner);
+    for i in 0..tokens.len() {
+        if tokens.get(i).unwrap() == token_id {
+            tokens.remove(i);
+            write_owner_tokens(env, owner, &tokens);
+            return;
+        }
+    }
 }

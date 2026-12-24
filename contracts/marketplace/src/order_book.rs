@@ -14,10 +14,11 @@ fn is_better_order(candidate: &Order, current: &Order, descending: bool) -> bool
 }
 
 fn open_orders_by_side(env: &Env, side: OrderSide) -> Vec<Order> {
-    let counter = read_order_counter(env);
+    let ids = read_open_orders(env, side);
     let mut orders: Vec<Order> = Vec::new(env);
 
-    for id in 1..=counter {
+    for i in 0..ids.len() {
+        let id = ids.get(i).unwrap();
         if has_order(env, id) {
             let order = read_order(env, id);
             if order.side == side && order.status == OrderStatus::Open && order.remaining_qty > 0 {
@@ -53,10 +54,11 @@ fn sorted_orders(env: &Env, side: OrderSide, descending: bool) -> Vec<Order> {
 }
 
 fn best_order(env: &Env, side: OrderSide, descending: bool) -> Option<Order> {
-    let counter = read_order_counter(env);
+    let ids = read_open_orders(env, side);
     let mut best: Option<Order> = None;
 
-    for id in 1..=counter {
+    for i in 0..ids.len() {
+        let id = ids.get(i).unwrap();
         if has_order(env, id) {
             let order = read_order(env, id);
             if order.side == side && order.status == OrderStatus::Open && order.remaining_qty > 0 {

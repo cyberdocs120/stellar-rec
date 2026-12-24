@@ -211,6 +211,7 @@ impl RetirementContract {
         };
 
         write_receipt(&env, &receipt_id, &receipt);
+        add_wallet_receipt(&env, &receipt.retirer, &receipt_id);
 
         for i in 0..token_ids.len() {
             let token_id = token_ids.get(i).unwrap();
@@ -257,10 +258,10 @@ impl RetirementContract {
         if period_end < period_start {
             return results;
         }
-        let counter = read_receipt_counter(&env);
+        let receipt_ids = read_wallet_receipts(&env, &wallet);
 
-        for i in 1..=counter {
-            let rid = compute_receipt_id(&env, i);
+        for i in 0..receipt_ids.len() {
+            let rid = receipt_ids.get(i).unwrap();
             if has_receipt(&env, &rid) {
                 let receipt = read_receipt(&env, &rid);
                 if receipt.retirer == wallet
