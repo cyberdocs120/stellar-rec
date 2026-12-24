@@ -8,7 +8,8 @@ mod test;
 mod types;
 
 use soroban_sdk::{
-    contract, contractimpl, panic_with_error, symbol_short, Address, Env, IntoVal, Symbol, Vec,
+    contract, contractimpl, panic_with_error, symbol_short, Address, BytesN, Env, IntoVal, Symbol,
+    Vec,
 };
 
 use errors::MarketError;
@@ -29,7 +30,7 @@ fn transfer_rec(env: &Env, rec_id: &Address, from: &Address, to: &Address, token
 fn transfer_usdc(env: &Env, usdc_id: &Address, from: &Address, to: &Address, amount: i128) {
     let _: () = env.invoke_contract(
         usdc_id,
-        &symbol_short!("xfer"),
+        &Symbol::new(env, "transfer"),
         (from.clone(), to.clone(), amount).into_val(env),
     );
 }
@@ -131,6 +132,12 @@ impl MarketplaceContract {
         admin.require_auth();
         new_admin.require_auth();
         write_admin(&env, &new_admin);
+    }
+
+    pub fn upgrade(env: Env, new_wasm_hash: BytesN<32>) {
+        let admin = read_admin(&env);
+        admin.require_auth();
+        env.deployer().update_current_contract_wasm(new_wasm_hash);
     }
 
     pub fn set_fee_rate(env: Env, rate: u32) {
@@ -425,10 +432,12 @@ impl MarketplaceContract {
         }
 
         let usdc_id = read_usdc_token(&env);
-        let _: () = env.invoke_contract(
+        transfer_usdc(
+            &env,
             &usdc_id,
-            &symbol_short!("xfer"),
-            (caller.clone(), env.current_contract_address(), collateral).into_val(&env),
+            &caller,
+            &env.current_contract_address(),
+            collateral,
         );
 
         let counter = read_position_counter(&env) + 1;
@@ -487,10 +496,12 @@ impl MarketplaceContract {
         }
 
         let usdc_id = read_usdc_token(&env);
-        let _: () = env.invoke_contract(
+        transfer_usdc(
+            &env,
             &usdc_id,
-            &symbol_short!("xfer"),
-            (caller.clone(), env.current_contract_address(), collateral).into_val(&env),
+            &caller,
+            &env.current_contract_address(),
+            collateral,
         );
 
         let counterparty_b = caller.clone();
@@ -582,10 +593,12 @@ impl MarketplaceContract {
         }
 
         let usdc_id = read_usdc_token(&env);
-        let _: () = env.invoke_contract(
+        transfer_usdc(
+            &env,
             &usdc_id,
-            &symbol_short!("xfer"),
-            (caller.clone(), env.current_contract_address(), amount).into_val(&env),
+            &caller,
+            &env.current_contract_address(),
+            amount,
         );
 
         write_position(&env, position_id, &position);
@@ -628,10 +641,12 @@ impl MarketplaceContract {
         }
 
         let usdc_id = read_usdc_token(&env);
-        let _: () = env.invoke_contract(
+        transfer_usdc(
+            &env,
             &usdc_id,
-            &symbol_short!("xfer"),
-            (env.current_contract_address(), caller.clone(), amount).into_val(&env),
+            &env.current_contract_address(),
+            &caller,
+            amount,
         );
 
         write_position(&env, position_id, &position);

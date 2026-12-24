@@ -73,7 +73,7 @@
               "function_name": "register_oracle",
               "args": [
                 {
-                  "bytes": "8b1be3d8d7f57dcebaf65f76977a1b86c8289bd4f5084ccd9b766926d29caf27"
+                  "bytes": "5f3f2083b3adb0d2f53b384a1aa52aa94d6d61167cbc1d47f0ae227be83cadef"
                 },
                 {
                   "bytes": "68747470733a2f2f6f7261636c652e6578616d706c652e636f6d"
@@ -98,7 +98,7 @@
               "function_name": "deposit_bond",
               "args": [
                 {
-                  "bytes": "8b1be3d8d7f57dcebaf65f76977a1b86c8289bd4f5084ccd9b766926d29caf27"
+                  "bytes": "5f3f2083b3adb0d2f53b384a1aa52aa94d6d61167cbc1d47f0ae227be83cadef"
                 },
                 {
                   "i128": {
@@ -444,7 +444,7 @@
           "contract_data": {
             "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAITA4",
             "key": {
-              "bytes": "108b1be3d8d7f57dcebaf65f76977a1b86c8289bd4f5084ccd9b766926d29caf27"
+              "bytes": "105f3f2083b3adb0d2f53b384a1aa52aa94d6d61167cbc1d47f0ae227be83cadef"
             },
             "durability": "persistent"
           }
@@ -457,7 +457,7 @@
                 "ext": "v0",
                 "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAITA4",
                 "key": {
-                  "bytes": "108b1be3d8d7f57dcebaf65f76977a1b86c8289bd4f5084ccd9b766926d29caf27"
+                  "bytes": "105f3f2083b3adb0d2f53b384a1aa52aa94d6d61167cbc1d47f0ae227be83cadef"
                 },
                 "durability": "persistent",
                 "val": {
@@ -483,7 +483,7 @@
                         "symbol": "pubkey"
                       },
                       "val": {
-                        "bytes": "8b1be3d8d7f57dcebaf65f76977a1b86c8289bd4f5084ccd9b766926d29caf27"
+                        "bytes": "5f3f2083b3adb0d2f53b384a1aa52aa94d6d61167cbc1d47f0ae227be83cadef"
                       }
                     },
                     {
@@ -667,7 +667,7 @@
                       "val": {
                         "vec": [
                           {
-                            "bytes": "8b1be3d8d7f57dcebaf65f76977a1b86c8289bd4f5084ccd9b766926d29caf27"
+                            "bytes": "5f3f2083b3adb0d2f53b384a1aa52aa94d6d61167cbc1d47f0ae227be83cadef"
                           }
                         ]
                       }

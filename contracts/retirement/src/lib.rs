@@ -39,6 +39,12 @@ impl RetirementContract {
         write_admin(&env, &new_admin);
     }
 
+    pub fn upgrade(env: Env, new_wasm_hash: BytesN<32>) {
+        let admin = read_admin(&env);
+        admin.require_auth();
+        env.deployer().update_current_contract_wasm(new_wasm_hash);
+    }
+
     pub fn set_rec_token(env: Env, id: Address) {
         let admin = read_admin(&env);
         admin.require_auth();
@@ -173,7 +179,7 @@ impl RetirementContract {
             let vault = read_fee_vault(&env);
             let _: () = env.invoke_contract(
                 &usdc_id,
-                &symbol_short!("xfer"),
+                &Symbol::new(&env, "transfer"),
                 (caller.clone(), vault, fee).into_val(&env),
             );
         }

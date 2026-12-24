@@ -38,6 +38,12 @@ impl RecTokenContract {
         write_admin(&env, &new_admin);
     }
 
+    pub fn upgrade(env: Env, new_wasm_hash: BytesN<32>) {
+        let admin = read_admin(&env);
+        admin.require_auth();
+        env.deployer().update_current_contract_wasm(new_wasm_hash);
+    }
+
     pub fn total_supply(env: Env) -> u64 {
         read_total_supply(&env)
     }

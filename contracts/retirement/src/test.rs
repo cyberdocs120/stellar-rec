@@ -39,7 +39,7 @@ mod mock_usdc {
     impl MockUsdc {
         pub fn __constructor(_env: Env, _admin: Address) {}
 
-        pub fn xfer(_env: Env, _from: Address, _to: Address, _amount: i128) {}
+        pub fn transfer(_env: Env, _from: Address, _to: Address, _amount: i128) {}
     }
 }
 

@@ -95,7 +95,7 @@
               "function_name": "register_oracle",
               "args": [
                 {
-                  "bytes": "c3981584dac09ad1a0c3f17824de46d0beac50cff0caef1945b30cf1ab4c6b38"
+                  "bytes": "2441cf1a00819abb03c2262f70e952097b0328c10b305efce3c18b94433554b1"
                 },
                 {
                   "bytes": "68747470733a2f2f6f7261636c652e6578616d706c652e636f6d"
@@ -120,7 +120,7 @@
               "function_name": "deposit_bond",
               "args": [
                 {
-                  "bytes": "c3981584dac09ad1a0c3f17824de46d0beac50cff0caef1945b30cf1ab4c6b38"
+                  "bytes": "2441cf1a00819abb03c2262f70e952097b0328c10b305efce3c18b94433554b1"
                 },
                 {
                   "i128": {
@@ -442,7 +442,7 @@
           "contract_data": {
             "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAITA4",
             "key": {
-              "bytes": "10c3981584dac09ad1a0c3f17824de46d0beac50cff0caef1945b30cf1ab4c6b38"
+              "bytes": "102441cf1a00819abb03c2262f70e952097b0328c10b305efce3c18b94433554b1"
             },
             "durability": "persistent"
           }
@@ -455,7 +455,7 @@
                 "ext": "v0",
                 "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAITA4",
                 "key": {
-                  "bytes": "10c3981584dac09ad1a0c3f17824de46d0beac50cff0caef1945b30cf1ab4c6b38"
+                  "bytes": "102441cf1a00819abb03c2262f70e952097b0328c10b305efce3c18b94433554b1"
                 },
                 "durability": "persistent",
                 "val": {
@@ -481,7 +481,7 @@
                         "symbol": "pubkey"
                       },
                       "val": {
-                        "bytes": "c3981584dac09ad1a0c3f17824de46d0beac50cff0caef1945b30cf1ab4c6b38"
+                        "bytes": "2441cf1a00819abb03c2262f70e952097b0328c10b305efce3c18b94433554b1"
                       }
                     },
                     {

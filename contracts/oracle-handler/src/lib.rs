@@ -8,11 +8,24 @@ mod types;
 
 use soroban_sdk::{
     contract, contractimpl, panic_with_error, symbol_short, Address, Bytes, BytesN, Env, IntoVal,
+    Symbol,
 };
 
 use errors::OracleError;
 use storage::*;
 use types::*;
+
+fn transfer_usdc(env: &Env, from: &Address, to: &Address, amount: i128) {
+    if !has_usdc_token(env) {
+        panic_with_error!(env, OracleError::Unauthorized);
+    }
+    let usdc_token = read_usdc_token(env);
+    let _: () = env.invoke_contract(
+        &usdc_token,
+        &Symbol::new(env, "transfer"),
+        (from.clone(), to.clone(), amount).into_val(env),
+    );
+}
 
 #[contract]
 pub struct OracleHandlerContract;
@@ -40,6 +53,12 @@ impl OracleHandlerContract {
         admin.require_auth();
         new_admin.require_auth();
         write_admin(&env, &new_admin);
+    }
+
+    pub fn upgrade(env: Env, new_wasm_hash: BytesN<32>) {
+        let admin = read_admin(&env);
+        admin.require_auth();
+        env.deployer().update_current_contract_wasm(new_wasm_hash);
     }
 
     pub fn set_rec_token(env: Env, addr: Address) {
@@ -164,26 +183,16 @@ impl OracleHandlerContract {
         if amount <= 0 {
             panic_with_error!(&env, OracleError::BondTooLow);
         }
-        if !has_usdc_token(&env) {
-            panic_with_error!(&env, OracleError::Unauthorized);
-        }
-
-        let min_bond = read_minimum_bond(&env);
-        let usdc_token = read_usdc_token(&env);
-
-        // Transfer yUSDC from the operator to this contract as bond
-        let _: () = env.invoke_contract(
-            &usdc_token,
-            &symbol_short!("xfer"),
-            (
-                node.operator.clone(),
-                env.current_contract_address(),
-                amount,
-            )
-                .into_val(&env),
+        // Transfer USDC from the operator to this contract as bond
+        transfer_usdc(
+            &env,
+            &node.operator,
+            &env.current_contract_address(),
+            amount,
         );
 
         node.stake += amount;
+        let min_bond = read_minimum_bond(&env);
         if node.stake >= min_bond && !node.active {
             node.active = true;
         }
@@ -206,20 +215,12 @@ impl OracleHandlerContract {
         if amount <= 0 || amount > node.stake {
             panic_with_error!(&env, OracleError::InsufficientBond);
         }
-        if !has_usdc_token(&env) {
-            panic_with_error!(&env, OracleError::Unauthorized);
-        }
 
-        let usdc_token = read_usdc_token(&env);
-        let _: () = env.invoke_contract(
-            &usdc_token,
-            &symbol_short!("xfer"),
-            (
-                env.current_contract_address(),
-                node.operator.clone(),
-                amount,
-            )
-                .into_val(&env),
+        transfer_usdc(
+            &env,
+            &env.current_contract_address(),
+            &node.operator,
+            amount,
         );
 
         node.stake -= amount;
@@ -259,16 +260,8 @@ impl OracleHandlerContract {
         if amount <= 0 {
             panic_with_error!(&env, OracleError::RewardPoolInsufficient);
         }
-        if !has_usdc_token(&env) {
-            panic_with_error!(&env, OracleError::Unauthorized);
-        }
 
-        let usdc_token = read_usdc_token(&env);
-        let _: () = env.invoke_contract(
-            &usdc_token,
-            &symbol_short!("xfer"),
-            (admin.clone(), env.current_contract_address(), amount).into_val(&env),
-        );
+        transfer_usdc(&env, &admin, &env.current_contract_address(), amount);
 
         let pool = read_reward_pool(&env) + amount;
         write_reward_pool(&env, &pool);
@@ -309,24 +302,15 @@ impl OracleHandlerContract {
         if node.rewards <= 0 {
             panic_with_error!(&env, OracleError::NoRewardsToClaim);
         }
-        if !has_usdc_token(&env) {
-            panic_with_error!(&env, OracleError::Unauthorized);
-        }
-
         let amount = node.rewards;
         node.rewards = 0;
         write_oracle(&env, &pubkey, &node);
 
-        let usdc_token = read_usdc_token(&env);
-        let _: () = env.invoke_contract(
-            &usdc_token,
-            &symbol_short!("xfer"),
-            (
-                env.current_contract_address(),
-                node.operator.clone(),
-                amount,
-            )
-                .into_val(&env),
+        transfer_usdc(
+            &env,
+            &env.current_contract_address(),
+            &node.operator,
+            amount,
         );
 
         env.events().publish(
@@ -552,7 +536,6 @@ impl OracleHandlerContract {
 
         // If outcome is false (reading was fraudulent), slash all signing oracles
         if !outcome {
-            let usdc_token = read_usdc_token(&env);
             let admin = read_admin(&env);
             for i in 0..record.oracles.len() {
                 let pubkey = record.oracles.get(i).unwrap();
@@ -561,12 +544,7 @@ impl OracleHandlerContract {
                     let slash_amount = oracle.stake;
                     oracle.stake = 0;
                     // Transfer slashed stake to admin as penalty
-                    let _: () = env.invoke_contract(
-                        &usdc_token,
-                        &symbol_short!("xfer"),
-                        (env.current_contract_address(), admin.clone(), slash_amount)
-                            .into_val(&env),
-                    );
+                    transfer_usdc(&env, &env.current_contract_address(), &admin, slash_amount);
                 }
                 oracle.active = false;
                 oracle.reputation = oracle.reputation.saturating_sub(10);
