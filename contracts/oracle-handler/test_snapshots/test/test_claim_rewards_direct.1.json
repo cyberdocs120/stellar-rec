@@ -173,7 +173,7 @@
               "function_name": "register_oracle",
               "args": [
                 {
-                  "bytes": "edff8c45fa954008c34b5213731dfdc3cdce70a10f5a298bea7fb0b81319e6b4"
+                  "bytes": "f2a4f2150981f4fcd1fc6c6ba067633d76b13100aec7045b4e3106458b601b59"
                 },
                 {
                   "bytes": "68747470733a2f2f6f7261636c652e6578616d706c652e636f6d"
@@ -198,7 +198,7 @@
               "function_name": "deposit_bond",
               "args": [
                 {
-                  "bytes": "edff8c45fa954008c34b5213731dfdc3cdce70a10f5a298bea7fb0b81319e6b4"
+                  "bytes": "f2a4f2150981f4fcd1fc6c6ba067633d76b13100aec7045b4e3106458b601b59"
                 },
                 {
                   "i128": {
@@ -225,7 +225,7 @@
               "function_name": "claim_rewards",
               "args": [
                 {
-                  "bytes": "edff8c45fa954008c34b5213731dfdc3cdce70a10f5a298bea7fb0b81319e6b4"
+                  "bytes": "f2a4f2150981f4fcd1fc6c6ba067633d76b13100aec7045b4e3106458b601b59"
                 }
               ]
             }
@@ -608,7 +608,7 @@
             },
             "ext": "v0"
           },
-          4095
+          518400
         ]
       ],
       [
@@ -616,7 +616,7 @@
           "contract_data": {
             "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHK3M",
             "key": {
-              "bytes": "10edff8c45fa954008c34b5213731dfdc3cdce70a10f5a298bea7fb0b81319e6b4"
+              "bytes": "10f2a4f2150981f4fcd1fc6c6ba067633d76b13100aec7045b4e3106458b601b59"
             },
             "durability": "persistent"
           }
@@ -629,7 +629,7 @@
                 "ext": "v0",
                 "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHK3M",
                 "key": {
-                  "bytes": "10edff8c45fa954008c34b5213731dfdc3cdce70a10f5a298bea7fb0b81319e6b4"
+                  "bytes": "10f2a4f2150981f4fcd1fc6c6ba067633d76b13100aec7045b4e3106458b601b59"
                 },
                 "durability": "persistent",
                 "val": {
@@ -655,7 +655,7 @@
                         "symbol": "pubkey"
                       },
                       "val": {
-                        "bytes": "edff8c45fa954008c34b5213731dfdc3cdce70a10f5a298bea7fb0b81319e6b4"
+                        "bytes": "f2a4f2150981f4fcd1fc6c6ba067633d76b13100aec7045b4e3106458b601b59"
                       }
                     },
                     {
@@ -710,7 +710,7 @@
             },
             "ext": "v0"
           },
-          4095
+          518400
         ]
       ],
       [
@@ -774,7 +774,7 @@
             },
             "ext": "v0"
           },
-          4095
+          518400
         ]
       ],
       [
@@ -839,7 +839,7 @@
                       "val": {
                         "vec": [
                           {
-                            "bytes": "edff8c45fa954008c34b5213731dfdc3cdce70a10f5a298bea7fb0b81319e6b4"
+                            "bytes": "f2a4f2150981f4fcd1fc6c6ba067633d76b13100aec7045b4e3106458b601b59"
                           }
                         ]
                       }
@@ -890,7 +890,7 @@
             },
             "ext": "v0"
           },
-          4095
+          518400
         ]
       ],
       [
@@ -1012,7 +1012,7 @@
             },
             "ext": "v0"
           },
-          4095
+          518400
         ]
       ],
       [
@@ -1164,7 +1164,7 @@
             },
             "ext": "v0"
           },
-          4095
+          518400
         ]
       ]
     ]

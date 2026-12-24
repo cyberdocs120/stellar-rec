@@ -73,7 +73,7 @@
               "function_name": "register_oracle",
               "args": [
                 {
-                  "bytes": "7fdf33b7585fd4f3189c74f5070d9c8ffe3d062e05e70a4558c7ed95a6fb5fef"
+                  "bytes": "b02d81faf381bdf6c15da0ecafdc3367968ac305d901b9ae5eb2d737d2dded46"
                 },
                 {
                   "bytes": "68747470733a2f2f6f7261636c652e6578616d706c652e636f6d"
@@ -98,7 +98,7 @@
               "function_name": "deposit_bond",
               "args": [
                 {
-                  "bytes": "7fdf33b7585fd4f3189c74f5070d9c8ffe3d062e05e70a4558c7ed95a6fb5fef"
+                  "bytes": "b02d81faf381bdf6c15da0ecafdc3367968ac305d901b9ae5eb2d737d2dded46"
                 },
                 {
                   "i128": {
@@ -442,7 +442,7 @@
           "contract_data": {
             "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAITA4",
             "key": {
-              "bytes": "107fdf33b7585fd4f3189c74f5070d9c8ffe3d062e05e70a4558c7ed95a6fb5fef"
+              "bytes": "10b02d81faf381bdf6c15da0ecafdc3367968ac305d901b9ae5eb2d737d2dded46"
             },
             "durability": "persistent"
           }
@@ -455,7 +455,7 @@
                 "ext": "v0",
                 "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAITA4",
                 "key": {
-                  "bytes": "107fdf33b7585fd4f3189c74f5070d9c8ffe3d062e05e70a4558c7ed95a6fb5fef"
+                  "bytes": "10b02d81faf381bdf6c15da0ecafdc3367968ac305d901b9ae5eb2d737d2dded46"
                 },
                 "durability": "persistent",
                 "val": {
@@ -481,7 +481,7 @@
                         "symbol": "pubkey"
                       },
                       "val": {
-                        "bytes": "7fdf33b7585fd4f3189c74f5070d9c8ffe3d062e05e70a4558c7ed95a6fb5fef"
+                        "bytes": "b02d81faf381bdf6c15da0ecafdc3367968ac305d901b9ae5eb2d737d2dded46"
                       }
                     },
                     {
@@ -536,7 +536,7 @@
             },
             "ext": "v0"
           },
-          4095
+          518400
         ]
       ],
       [
@@ -600,7 +600,7 @@
             },
             "ext": "v0"
           },
-          4095
+          518400
         ]
       ],
       [
@@ -722,7 +722,7 @@
             },
             "ext": "v0"
           },
-          4095
+          518400
         ]
       ],
       [
@@ -776,7 +776,7 @@
             },
             "ext": "v0"
           },
-          4095
+          518400
         ]
       ]
     ]

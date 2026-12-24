@@ -2,6 +2,19 @@ use soroban_sdk::{symbol_short, Address, Bytes, BytesN, Env, Symbol};
 
 use crate::types::{MeterBinding, OracleNode, ReadingRecord};
 
+const TTL_THRESHOLD: u32 = 17_280;
+const TTL_BUMP: u32 = 518_400;
+
+fn bump_instance(env: &Env) {
+    env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_BUMP);
+}
+
+fn bump_persistent(env: &Env, key: &Bytes) {
+    env.storage()
+        .persistent()
+        .extend_ttl(key, TTL_THRESHOLD, TTL_BUMP);
+}
+
 // ---------- Singleton key helpers ----------
 
 pub fn admin_key() -> Symbol {
@@ -52,6 +65,7 @@ pub fn price_key() -> Symbol {
 
 pub fn write_admin(env: &Env, admin: &Address) {
     env.storage().instance().set(&admin_key(), admin);
+    bump_instance(env);
 }
 
 pub fn read_admin(env: &Env) -> Address {
@@ -62,6 +76,7 @@ pub fn read_admin(env: &Env) -> Address {
 
 pub fn write_paused(env: &Env, paused: bool) {
     env.storage().instance().set(&pause_key(), &paused);
+    bump_instance(env);
 }
 
 pub fn read_paused(env: &Env) -> bool {
@@ -72,6 +87,7 @@ pub fn read_paused(env: &Env) -> bool {
 
 pub fn write_threshold_n(env: &Env, n: u32) {
     env.storage().instance().set(&threshold_n_key(), &n);
+    bump_instance(env);
 }
 
 pub fn read_threshold_n(env: &Env) -> u32 {
@@ -80,6 +96,7 @@ pub fn read_threshold_n(env: &Env) -> u32 {
 
 pub fn write_threshold_d(env: &Env, d: u32) {
     env.storage().instance().set(&threshold_d_key(), &d);
+    bump_instance(env);
 }
 
 pub fn read_threshold_d(env: &Env) -> u32 {
@@ -90,6 +107,7 @@ pub fn read_threshold_d(env: &Env) -> u32 {
 
 pub fn write_oracle_count(env: &Env, count: u32) {
     env.storage().instance().set(&oracle_count_key(), &count);
+    bump_instance(env);
 }
 
 pub fn read_oracle_count(env: &Env) -> u32 {
@@ -103,6 +121,7 @@ pub fn read_oracle_count(env: &Env) -> u32 {
 
 pub fn write_rec_token(env: &Env, addr: &Address) {
     env.storage().instance().set(&rec_token_key(), addr);
+    bump_instance(env);
 }
 
 pub fn read_rec_token(env: &Env) -> Address {
@@ -117,6 +136,7 @@ pub fn has_rec_token(env: &Env) -> bool {
 
 pub fn write_usdc_token(env: &Env, addr: &Address) {
     env.storage().instance().set(&usdc_token_key(), addr);
+    bump_instance(env);
 }
 
 pub fn read_usdc_token(env: &Env) -> Address {
@@ -131,6 +151,7 @@ pub fn has_usdc_token(env: &Env) -> bool {
 
 pub fn write_minimum_bond(env: &Env, amount: &i128) {
     env.storage().instance().set(&minimum_bond_key(), amount);
+    bump_instance(env);
 }
 
 pub fn read_minimum_bond(env: &Env) -> i128 {
@@ -144,6 +165,7 @@ pub fn read_minimum_bond(env: &Env) -> i128 {
 
 pub fn write_reward_pool(env: &Env, amount: &i128) {
     env.storage().instance().set(&reward_pool_key(), amount);
+    bump_instance(env);
 }
 
 pub fn read_reward_pool(env: &Env) -> i128 {
@@ -159,6 +181,7 @@ pub fn write_reward_per_reading(env: &Env, amount: &i128) {
     env.storage()
         .instance()
         .set(&reward_per_reading_key(), amount);
+    bump_instance(env);
 }
 
 pub fn read_reward_per_reading(env: &Env) -> i128 {
@@ -172,6 +195,7 @@ pub fn read_reward_per_reading(env: &Env) -> i128 {
 
 pub fn write_price(env: &Env, price: i128) {
     env.storage().instance().set(&price_key(), &price);
+    bump_instance(env);
 }
 
 pub fn read_price(env: &Env) -> i128 {
@@ -192,6 +216,7 @@ pub fn oracle_storage_key(env: &Env, pubkey: &BytesN<32>) -> Bytes {
 pub fn write_oracle(env: &Env, pubkey: &BytesN<32>, node: &OracleNode) {
     let key = oracle_storage_key(env, pubkey);
     env.storage().persistent().set(&key, node);
+    bump_persistent(env, &key);
 }
 
 pub fn read_oracle(env: &Env, pubkey: &BytesN<32>) -> OracleNode {
@@ -218,6 +243,7 @@ pub fn meter_storage_key(env: &Env, meter_id: &BytesN<32>) -> Bytes {
 pub fn write_meter(env: &Env, meter_id: &BytesN<32>, binding: &MeterBinding) {
     let key = meter_storage_key(env, meter_id);
     env.storage().persistent().set(&key, binding);
+    bump_persistent(env, &key);
 }
 
 pub fn read_meter(env: &Env, meter_id: &BytesN<32>) -> MeterBinding {
@@ -244,6 +270,7 @@ pub fn reading_storage_key(env: &Env, reading_hash: &BytesN<32>) -> Bytes {
 pub fn write_reading(env: &Env, reading_hash: &BytesN<32>, record: &ReadingRecord) {
     let key = reading_storage_key(env, reading_hash);
     env.storage().persistent().set(&key, record);
+    bump_persistent(env, &key);
 }
 
 pub fn read_reading(env: &Env, reading_hash: &BytesN<32>) -> ReadingRecord {

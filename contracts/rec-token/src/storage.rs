@@ -2,6 +2,19 @@ use soroban_sdk::{symbol_short, xdr::ToXdr, Address, Bytes, Env, Symbol};
 
 use crate::types::RecTokenValue;
 
+const TTL_THRESHOLD: u32 = 17_280;
+const TTL_BUMP: u32 = 518_400;
+
+fn bump_instance(env: &Env) {
+    env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_BUMP);
+}
+
+fn bump_persistent(env: &Env, key: &Bytes) {
+    env.storage()
+        .persistent()
+        .extend_ttl(key, TTL_THRESHOLD, TTL_BUMP);
+}
+
 // ---------- Singleton key helpers ----------
 
 pub fn admin_key() -> Symbol {
@@ -32,6 +45,7 @@ pub fn paused_key() -> Symbol {
 
 pub fn write_admin(env: &Env, admin: &Address) {
     env.storage().instance().set(&admin_key(), admin);
+    bump_instance(env);
 }
 
 pub fn read_admin(env: &Env) -> Address {
@@ -49,6 +63,7 @@ pub fn write_token_id_counter(env: &Env, counter: u64) {
     env.storage()
         .instance()
         .set(&token_id_counter_key(), &counter);
+    bump_instance(env);
 }
 
 pub fn read_token_id_counter(env: &Env) -> u64 {
@@ -62,6 +77,7 @@ pub fn read_token_id_counter(env: &Env) -> u64 {
 
 pub fn write_total_supply(env: &Env, supply: u64) {
     env.storage().instance().set(&total_supply_key(), &supply);
+    bump_instance(env);
 }
 
 pub fn read_total_supply(env: &Env) -> u64 {
@@ -77,6 +93,7 @@ pub fn write_authorized_minter(env: &Env, minter: &Address) {
     env.storage()
         .instance()
         .set(&authorized_minter_key(), minter);
+    bump_instance(env);
 }
 
 pub fn read_authorized_minter(env: &Env) -> Address {
@@ -96,6 +113,7 @@ pub fn write_authorized_burner(env: &Env, burner: &Address) {
     env.storage()
         .instance()
         .set(&authorized_burner_key(), burner);
+    bump_instance(env);
 }
 
 pub fn read_authorized_burner(env: &Env) -> Address {
@@ -111,6 +129,7 @@ pub fn has_authorized_burner(env: &Env) -> bool {
 
 pub fn write_paused(env: &Env, paused: bool) {
     env.storage().instance().set(&paused_key(), &paused);
+    bump_instance(env);
 }
 
 pub fn read_paused(env: &Env) -> bool {
@@ -131,6 +150,7 @@ pub fn token_storage_key(env: &Env, token_id: u64) -> Bytes {
 pub fn write_token(env: &Env, token_id: u64, token: &RecTokenValue) {
     let key = token_storage_key(env, token_id);
     env.storage().persistent().set(&key, token);
+    bump_persistent(env, &key);
 }
 
 pub fn read_token(env: &Env, token_id: u64) -> RecTokenValue {
@@ -158,6 +178,7 @@ pub fn owner_count_key(env: &Env, owner: &Address) -> Bytes {
 pub fn write_owner_count(env: &Env, owner: &Address, count: u64) {
     let key = owner_count_key(env, owner);
     env.storage().persistent().set(&key, &count);
+    bump_persistent(env, &key);
 }
 
 pub fn read_owner_count(env: &Env, owner: &Address) -> u64 {

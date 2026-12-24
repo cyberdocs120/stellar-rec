@@ -2,6 +2,19 @@ use soroban_sdk::{symbol_short, Address, Bytes, BytesN, Env, Map, Symbol};
 
 use crate::types::RetirementReceipt;
 
+const TTL_THRESHOLD: u32 = 17_280;
+const TTL_BUMP: u32 = 518_400;
+
+fn bump_instance(env: &Env) {
+    env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_BUMP);
+}
+
+fn bump_persistent(env: &Env, key: &Bytes) {
+    env.storage()
+        .persistent()
+        .extend_ttl(key, TTL_THRESHOLD, TTL_BUMP);
+}
+
 pub fn admin_key() -> Symbol {
     symbol_short!("Admin")
 }
@@ -36,6 +49,7 @@ pub fn verifiers_key() -> Symbol {
 
 pub fn write_verifiers(env: &Env, verifiers: &Map<Address, bool>) {
     env.storage().instance().set(&verifiers_key(), verifiers);
+    bump_instance(env);
 }
 
 pub fn read_verifiers(env: &Env) -> Map<Address, bool> {
@@ -52,6 +66,7 @@ pub fn has_verifier(env: &Env, verifier: &Address) -> bool {
 
 pub fn write_admin(env: &Env, admin: &Address) {
     env.storage().instance().set(&admin_key(), admin);
+    bump_instance(env);
 }
 
 pub fn read_admin(env: &Env) -> Address {
@@ -60,6 +75,7 @@ pub fn read_admin(env: &Env) -> Address {
 
 pub fn write_rec_token(env: &Env, addr: &Address) {
     env.storage().instance().set(&rec_token_key(), addr);
+    bump_instance(env);
 }
 
 pub fn read_rec_token(env: &Env) -> Address {
@@ -74,6 +90,7 @@ pub fn write_receipt_counter(env: &Env, counter: u64) {
     env.storage()
         .instance()
         .set(&receipt_counter_key(), &counter);
+    bump_instance(env);
 }
 
 pub fn read_receipt_counter(env: &Env) -> u64 {
@@ -85,6 +102,7 @@ pub fn read_receipt_counter(env: &Env) -> u64 {
 
 pub fn write_retirement_fee(env: &Env, fee: i128) {
     env.storage().instance().set(&retirement_fee_key(), &fee);
+    bump_instance(env);
 }
 
 pub fn read_retirement_fee(env: &Env) -> i128 {
@@ -96,6 +114,7 @@ pub fn read_retirement_fee(env: &Env) -> i128 {
 
 pub fn write_usdc_token(env: &Env, addr: &Address) {
     env.storage().instance().set(&usdc_token_key(), addr);
+    bump_instance(env);
 }
 
 pub fn read_usdc_token(env: &Env) -> Address {
@@ -108,6 +127,7 @@ pub fn has_usdc_token(env: &Env) -> bool {
 
 pub fn write_fee_vault(env: &Env, addr: &Address) {
     env.storage().instance().set(&fee_vault_key(), addr);
+    bump_instance(env);
 }
 
 pub fn read_fee_vault(env: &Env) -> Address {
@@ -120,6 +140,7 @@ pub fn has_fee_vault(env: &Env) -> bool {
 
 pub fn write_paused(env: &Env, paused: bool) {
     env.storage().instance().set(&paused_key(), &paused);
+    bump_instance(env);
 }
 
 pub fn read_paused(env: &Env) -> bool {
@@ -138,6 +159,7 @@ pub fn receipt_storage_key(env: &Env, receipt_id: &BytesN<32>) -> Bytes {
 pub fn write_receipt(env: &Env, receipt_id: &BytesN<32>, receipt: &RetirementReceipt) {
     let key = receipt_storage_key(env, receipt_id);
     env.storage().persistent().set(&key, receipt);
+    bump_persistent(env, &key);
 }
 
 pub fn read_receipt(env: &Env, receipt_id: &BytesN<32>) -> RetirementReceipt {
@@ -162,6 +184,7 @@ pub fn token_retirement_key(env: &Env, token_id: u64) -> Bytes {
 pub fn write_retired_token(env: &Env, token_id: u64, receipt_id: &BytesN<32>) {
     let key = token_retirement_key(env, token_id);
     env.storage().persistent().set(&key, receipt_id);
+    bump_persistent(env, &key);
 }
 
 pub fn read_retired_token(env: &Env, token_id: u64) -> Option<BytesN<32>> {
