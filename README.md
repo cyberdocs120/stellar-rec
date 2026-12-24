@@ -56,55 +56,60 @@ Tokenize, trade, and retire Renewable Energy Certificates (RECs) as first-class 
 ```
 stellar-rec/
 ├── Cargo.toml                      # Workspace root (multi-contract build)
-├── README.md                       # This document
+├── Cargo.lock                      # Locked dependency versions
+├── rust-toolchain.toml             # Pinned Rust toolchain
+├── README.md                       # Project documentation
+├── CONTRIBUTING.md                 # Contribution guidelines
+├── CODE_OF_CONDUCT.md              # Community code of conduct
+├── SECURITY.md                     # Security policy
 ├── LICENSE                         # MIT license
+├── .editorconfig
 ├── .gitignore
+├── .github/                        # CI workflow & issue/PR templates
 │
 ├── contracts/                      # Soroban smart contracts
-│   ├── rec-token/                  # SEP-41 REC token (mint/burn/transfer)
+│   ├── rec-token/                  # REC token (mint/burn/transfer)
 │   │   ├── Cargo.toml
 │   │   └── src/
 │   │       ├── lib.rs              # Core token logic
+│   │       ├── errors.rs           # RecTokenError codes
+│   │       ├── storage.rs          # Persistent & instance storage helpers
+│   │       ├── types.rs            # RecMetadata, FuelType, RecState
 │   │       └── test.rs             # Unit tests
 │   │
-│   ├── oracle-handler/             # Meter reading → mint pipeline
+│   ├── oracle-handler/             # Meter reading → mint pipeline & price feed
 │   │   ├── Cargo.toml
 │   │   └── src/
-│   │       └── lib.rs
+│   │       ├── lib.rs              # Oracle staking, Ed25519 verification, disputes
+│   │       ├── errors.rs           # OracleError codes
+│   │       ├── storage.rs          # Oracle, meter, reading, and bond storage
+│   │       ├── types.rs            # OracleNode, MeterBinding, ReadingRecord
+│   │       └── test.rs             # Unit tests
 │   │
 │   ├── marketplace/                # Spot order book + CfD engine
 │   │   ├── Cargo.toml
 │   │   └── src/
-│   │       └── lib.rs
+│   │       ├── lib.rs              # Spot trading & CfD lifecycle
+│   │       ├── order_book.rs       # Price-time priority order book
+│   │       ├── errors.rs           # MarketError codes
+│   │       ├── storage.rs          # Order & CfD position storage
+│   │       ├── types.rs            # Order, CfDPosition, OrderSide, PositionState
+│   │       └── test.rs             # Unit tests
 │   │
 │   └── retirement/                 # Burn RECs + issue certificates
 │       ├── Cargo.toml
 │       └── src/
-│           └── lib.rs
+│           ├── lib.rs              # Retirement, receipt storage, claim proofs
+│           ├── errors.rs           # RetirementError codes
+│           ├── storage.rs          # Receipt & verifier storage
+│           ├── types.rs            # ClaimData, RetirementReceipt
+│           └── test.rs             # Unit tests
 │
-├── tests/                          # Integration tests
-│   └── integration/
-│       ├── Cargo.toml
-│       └── src/
-│           └── lib.rs              # End-to-end scenarios (sandbox)
-│
-├── scripts/                        # DevOps & deployment
-│   ├── deploy.sh                   # Testnet/mainnet deployment
-│   └── setup.sh                    # Local sandbox bootstrap
-│
-├── docs/                           # Extended documentation
-│   ├── architecture.md             # Deep-dive diagrams
-│   ├── cfd-math.md                 # CfD pricing formulas
-│   └── oracle-spec.md              # Oracle network spec
-│
-└── frontend/                       # Web dashboard (React)
-    ├── package.json
-    ├── src/
-    │   ├── App.tsx
-    │   ├── components/             # Reusable UI
-    │   ├── hooks/                  # Stellar SDK bindings
-    │   └── pages/                  # Dashboard views
-    └── public/
+└── tests/                          # Integration tests
+    └── integration/
+        ├── Cargo.toml
+        └── src/
+            └── lib.rs              # End-to-end multi-contract scenarios
 ```
 
 ### Workspace Architecture
@@ -848,8 +853,8 @@ All events use a two-topic structure: `(contract_symbol, event_symbol)`. Event t
 | `"read"` | `(reading_hash, meter_id, mwh, oracle_count, token_id)` | Meter reading validated; REC minted |
 | `"disp"` | `(reading_hash,)` | Dispute raised |
 | `"resd"` | `(reading_hash, outcome)` | Dispute resolved |
-| `"paus"` | `()` | Contract paused |
-| `"resm"` | `()` | Contract resumed |
+| `"pause"` | `()` | Contract paused |
+| `"resume"` | `()` | Contract resumed |
 
 #### Marketplace — prefix `("mkt", ...)`
 
@@ -860,6 +865,7 @@ All events use a two-topic structure: `(contract_symbol, event_symbol)`. Event t
 | `"matc"` | `(buy_id, sell_id, fill_qty, fill_price, fee)` | Orders matched |
 | `"cfdp"` | `(position_id, counterparty_a, strike, qty, expiry)` | CfD opened (pending) |
 | `"cfdo"` | `(position_id, cpty_a, cpty_b, strike, qty, expiry)` | CfD accepted (active) |
+| `"cfdc"` | `(position_id, caller, refund)` | Pending CfD cancelled and collateral refunded |
 | `"cfda"` | `(position_id, caller, amount)` | Collateral added |
 | `"cfdr"` | `(position_id, caller, amount)` | Collateral removed |
 | `"cfds"` | `(position_id, spot_price, payoff)` | CfD settled |
@@ -1110,17 +1116,17 @@ rustc --version && cargo --version && soroban --version
 ### Clone & Build
 
 ```bash
-git clone https://github.com/your-org/stellar-rec
+git clone https://github.com/cyberdocs120/stellar-rec
 cd stellar-rec
 
 # Build all contracts (WASM)
 cargo build --target wasm32-unknown-unknown --release
 
-# Run all tests (unit + integration + sandbox)
-cargo test
+# Run all workspace tests (unit + integration)
+cargo test --workspace
 
 # Run with output
-cargo test -- --nocapture
+cargo test --workspace -- --nocapture
 ```
 
 ### Deploy to Testnet
@@ -1130,19 +1136,12 @@ cargo test -- --nocapture
 soroban config identity generate rec-admin
 soroban config identity address rec-admin
 
-# Deploy REC Token contract
+# Deploy REC Token contract (constructor initializes admin)
 soroban contract deploy \
   --wasm target/wasm32-unknown-unknown/release/rec_token.wasm \
   --network testnet \
-  --source rec-admin
-
-# Initialize
-soroban contract invoke \
-  --id <REC_TOKEN_ID> \
-  --network testnet \
   --source rec-admin \
   -- \
-  initialize \
   --admin <ADMIN_PK>
 
 # Verify
@@ -1165,10 +1164,13 @@ soroban network start
 # Deploy to local sandbox
 soroban contract deploy \
   --wasm target/wasm32-unknown-unknown/release/rec_token.wasm \
-  --network local
+  --network local \
+  --source rec-admin \
+  -- \
+  --admin <ADMIN_PK>
 
 # Run integration test suite
-cargo test --test integration
+cargo test -p integration-tests
 ```
 
 ---
@@ -1179,60 +1181,82 @@ cargo test --test integration
 
 | Function | Signature | Returns | Access |
 |----------|-----------|---------|--------|
-| `initialize` | `(admin: Address)` | `()` | Admin (once) |
-| `mint` | `(to: Address, amount: u64, metadata_uri: Bytes)` | `u64 (token_id)` | Oracle Handler |
-| `burn` | `(token_id: u64)` | `()` | Owner / Retirement |
-| `transfer` | `(from: Address, to: Address, token_id: u64)` | `()` | Owner / Approved |
+| `__constructor` | `(admin: Address)` | `()` | Deployer (once) |
+| `admin` | `()` | `Address` | Anyone |
+| `transfer_admin` | `(new_admin: Address)` | `()` | Admin + New Admin |
+| `authorize_minter` | `(minter: Address)` | `()` | Admin |
+| `revoke_minter` | `()` | `()` | Admin |
+| `authorize_burner` | `(burner: Address)` | `()` | Admin |
+| `revoke_burner` | `()` | `()` | Admin |
+| `mint` | `(to: Address, asset_id: BytesN<32>, generation_timestamp: u64, fuel_type: FuelType, vintage_year: u32, metadata_uri: Bytes)` | `u64` (`token_id`) | Authorized Minter |
+| `burn` | `(caller: Address, token_id: u64)` | `()` | Owner / Authorized Burner |
+| `transfer` | `(from: Address, to: Address, token_id: u64)` | `()` | Owner |
+| `set_metadata_uri` | `(token_id: u64, new_uri: Bytes)` | `()` | Admin |
+| `pause` / `resume` | `()` | `()` | Admin |
+| `paused` | `()` | `bool` | Anyone |
 | `balance_of` | `(owner: Address)` | `u64` | Anyone |
-| `token_uri` | `(token_id: u64)` | `Bytes` | Anyone |
-| `total_supply` | `()` | `u64` | Anyone |
 | `owner_of` | `(token_id: u64)` | `Address` | Anyone |
-| `is_retired` | `(token_id: u64)` | `bool` | Anyone |
+| `token_uri` | `(token_id: u64)` | `Bytes` | Anyone |
+| `token_metadata` | `(token_id: u64)` | `RecMetadata` | Anyone |
+| `tokens_by_owner` | `(owner: Address, start: u64, limit: u64)` | `Vec<u64>` | Anyone |
+| `total_supply` | `()` | `u64` | Anyone |
 
 ### Oracle Handler Contract
 
 | Function | Signature | Returns | Access |
 |----------|-----------|---------|--------|
-| `initialize` | `(admin: Address, rec_token: Address)` | `()` | Admin (once) |
-| `register_oracle` | `(pubkey: Bytes, uri: Bytes)` | `()` | Admin |
-| `revoke_oracle` | `(pubkey: Bytes)` | `()` | Admin |
-| `set_threshold` | `(numerator: u32, denominator: u32)` | `()` | Admin |
-| `submit_reading` | `(asset_id: Bytes, mwh: u64, ts: u64, sigs: Vec<Signature>)` | `()` | Oracle |
-| `set_meter` | `(meter_id: Bytes, asset_id: Bytes)` | `()` | Admin |
-| `pause` | `()` | `()` | Admin |
-| `resume` | `()` | `()` | Admin |
+| `__constructor` | `(admin: Address)` | `()` | Deployer (once) |
+| `register_oracle` | `(pubkey: BytesN<32>, uri: Bytes, operator: Address)` | `()` | Admin |
+| `revoke_oracle` | `(pubkey: BytesN<32>)` | `()` | Admin |
+| `deposit_bond` | `(pubkey: BytesN<32>, amount: i128)` | `()` | Oracle Operator |
+| `withdraw_bond` | `(pubkey: BytesN<32>, amount: i128)` | `()` | Oracle Operator |
+| `claim_rewards` | `(pubkey: BytesN<32>)` | `()` | Oracle Operator |
+| `set_threshold` | `(n: u32, d: u32)` | `()` | Admin |
+| `set_meter` | `(meter_id: BytesN<32>, receiver: Address, asset_id: BytesN<32>, capacity_mw: u64)` | `()` | Admin |
+| `submit_reading` | `(meter_id: BytesN<32>, mwh: u64, generation_timestamp: u64, signatures: Vec<(BytesN<32>, BytesN<64>)>, fuel_type: u32, vintage_year: u32, metadata_uri: Bytes)` | `u64` (`token_id`) | Anyone (valid oracle sigs) |
+| `dispute` | `(reading_hash: BytesN<32>)` | `()` | Anyone |
+| `resolve_dispute` | `(reading_hash: BytesN<32>, outcome: bool)` | `()` | Admin |
+| `set_price` / `get_price` | `(price: i128)` / `()` | `()` / `i128` | Admin / Anyone |
+| `fund_reward_pool` | `(amount: i128)` | `()` | Admin |
+| `pause` / `resume` | `()` | `()` | Admin |
 | `oracle_count` | `()` | `u32` | Anyone |
 
 ### Marketplace Contract
 
 | Function | Signature | Returns | Access |
 |----------|-----------|---------|--------|
-| `initialize` | `(admin: Address, rec_token: Address, oracle: Address)` | `()` | Admin (once) |
-| `place_order` | `(side: u8, price: i128, qty: u64, restrictions: u8)` | `u64 (order_id)` | Anyone |
-| `cancel_order` | `(order_id: u64)` | `()` | Order owner |
-| `match_orders` | `(buy_id: u64, sell_id: u64)` | `(fill_qty: u64, fill_price: i128)` | Market Maker / Cron |
-| `open_cfd` | `(strike: i128, qty: u64, expiry: u64, collateral: i128)` | `u64 (position_id)` | Anyone |
-| `accept_cfd` | `(position_id: u64, collateral: i128)` | `()` | Counterparty |
-| `settle_cfd` | `(position_id: u64)` | `(net: i128)` | Either party |
-| `add_collateral` | `(position_id: u64, amount: i128)` | `()` | Position party |
-| `remove_collateral` | `(position_id: u64, amount: i128)` | `()` | Position party (excess only) |
-| `liquidate` | `(position_id: u64)` | `()` | Admin / Cron |
-| `set_fee_rate` | `(bps: u16)` | `()` | Admin (≤100 bps) |
+| `__constructor` | `(admin: Address)` | `()` | Deployer (once) |
+| `place_order` | `(trader: Address, side: OrderSide, price: i128, qty: u64, restrictions: OrderRestriction, vintage_filter: Option<u32>)` | `u64` (`order_id`) | Trader |
+| `cancel_order` | `(caller: Address, order_id: u64)` | `()` | Order Owner |
+| `match_orders` | `(buy_id: u64, sell_id: u64)` | `(u64, i128, i128)` | Anyone |
+| `auto_match` | `()` | `u32` | Anyone |
+| `open_cfd` | `(caller: Address, strike: i128, qty: u64, expiry: u64, collateral: i128)` | `u64` (`position_id`) | Counterparty A |
+| `accept_cfd` | `(caller: Address, position_id: u64, collateral: i128)` | `()` | Counterparty B |
+| `cancel_cfd` | `(caller: Address, position_id: u64)` | `()` | Counterparty A (pending only) |
+| `settle_cfd` | `(caller: Address, position_id: u64)` | `()` | Caller |
+| `add_collateral` | `(caller: Address, position_id: u64, amount: i128)` | `()` | Position Party |
+| `remove_collateral` | `(caller: Address, position_id: u64, amount: i128)` | `()` | Position Party (excess only) |
+| `liquidate` | `(caller: Address, position_id: u64)` | `()` | Anyone |
+| `set_fee_rate` | `(rate: u32)` | `()` | Admin (≤50 bps) |
 | `get_order` | `(order_id: u64)` | `Order` | Anyone |
 | `get_cfd` | `(position_id: u64)` | `CfDPosition` | Anyone |
-| `get_best_bid` | `()` | `(price: i128, qty: u64)` | Anyone |
-| `get_best_ask` | `()` | `(price: i128, qty: u64)` | Anyone |
+| `get_best_bid` / `get_best_ask` | `()` | `Option<Order>` | Anyone |
+| `get_buy_orders` / `get_sell_orders` | `()` | `Vec<Order>` | Anyone |
 
 ### Retirement Contract
 
 | Function | Signature | Returns | Access |
 |----------|-----------|---------|--------|
-| `initialize` | `(admin: Address, rec_token: Address)` | `()` | Admin (once) |
-| `retire` | `(token_ids: Vec<u64>, claim_data: Bytes, purpose: Bytes, jurisdiction: Bytes)` | `Bytes (receipt_id)` | Token owner |
-| `get_receipt` | `(receipt_id: Bytes)` | `RetirementReceipt` | Anyone |
-| `verify_retirement` | `(token_id: u64)` | `(bool, Option<Bytes>)` | Anyone |
-| `prove_claim` | `(claimer: Address, period_start: u64, period_end: u64)` | `Bytes (Merkle proof)` | Anyone |
-| `set_verifier` | `(contract: Address, authorized: bool)` | `()` | Admin |
+| `__constructor` | `(admin: Address)` | `()` | Deployer (once) |
+| `retire` | `(caller: Address, token_ids: Vec<u64>, claim: ClaimData)` | `BytesN<32>` (`receipt_id`) | Token Owner |
+| `get_retirement_receipt` | `(receipt_id: BytesN<32>)` | `RetirementReceipt` | Anyone |
+| `receipt_count` | `()` | `u64` | Anyone |
+| `verify_retirement` | `(token_id: u64)` | `Option<BytesN<32>>` | Anyone |
+| `prove_claim` | `(wallet: Address, period_start: u64, period_end: u64)` | `Vec<RetirementReceipt>` | Anyone |
+| `set_verifier` | `(verifier: Address, authorized: bool)` | `()` | Admin |
+| `is_verifier` | `(verifier: Address)` | `bool` | Anyone |
+| `set_retirement_fee` | `(fee: i128)` | `()` | Admin |
+| `pause` / `resume` | `()` | `()` | Admin |
 
 ---
 
