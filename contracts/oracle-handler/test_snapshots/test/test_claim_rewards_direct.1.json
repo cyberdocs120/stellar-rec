@@ -173,7 +173,7 @@
               "function_name": "register_oracle",
               "args": [
                 {
-                  "bytes": "7610ffd380b2d2e3363226f91241b6f899aa76c77fd2a020dac758dcd6a27c19"
+                  "bytes": "5160155505a96a177cea11f5999ac788fab6258d6ddfa463ef76f68d1d13b13a"
                 },
                 {
                   "bytes": "68747470733a2f2f6f7261636c652e6578616d706c652e636f6d"
@@ -198,7 +198,7 @@
               "function_name": "deposit_bond",
               "args": [
                 {
-                  "bytes": "7610ffd380b2d2e3363226f91241b6f899aa76c77fd2a020dac758dcd6a27c19"
+                  "bytes": "5160155505a96a177cea11f5999ac788fab6258d6ddfa463ef76f68d1d13b13a"
                 },
                 {
                   "i128": {
@@ -225,7 +225,7 @@
               "function_name": "claim_rewards",
               "args": [
                 {
-                  "bytes": "7610ffd380b2d2e3363226f91241b6f899aa76c77fd2a020dac758dcd6a27c19"
+                  "bytes": "5160155505a96a177cea11f5999ac788fab6258d6ddfa463ef76f68d1d13b13a"
                 }
               ]
             }
@@ -616,7 +616,7 @@
           "contract_data": {
             "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHK3M",
             "key": {
-              "bytes": "107610ffd380b2d2e3363226f91241b6f899aa76c77fd2a020dac758dcd6a27c19"
+              "bytes": "105160155505a96a177cea11f5999ac788fab6258d6ddfa463ef76f68d1d13b13a"
             },
             "durability": "persistent"
           }
@@ -629,7 +629,7 @@
                 "ext": "v0",
                 "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHK3M",
                 "key": {
-                  "bytes": "107610ffd380b2d2e3363226f91241b6f899aa76c77fd2a020dac758dcd6a27c19"
+                  "bytes": "105160155505a96a177cea11f5999ac788fab6258d6ddfa463ef76f68d1d13b13a"
                 },
                 "durability": "persistent",
                 "val": {
@@ -655,7 +655,7 @@
                         "symbol": "pubkey"
                       },
                       "val": {
-                        "bytes": "7610ffd380b2d2e3363226f91241b6f899aa76c77fd2a020dac758dcd6a27c19"
+                        "bytes": "5160155505a96a177cea11f5999ac788fab6258d6ddfa463ef76f68d1d13b13a"
                       }
                     },
                     {
@@ -839,7 +839,7 @@
                       "val": {
                         "vec": [
                           {
-                            "bytes": "7610ffd380b2d2e3363226f91241b6f899aa76c77fd2a020dac758dcd6a27c19"
+                            "bytes": "5160155505a96a177cea11f5999ac788fab6258d6ddfa463ef76f68d1d13b13a"
                           }
                         ]
                       }

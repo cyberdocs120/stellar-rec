@@ -141,6 +141,9 @@ impl OracleHandlerContract {
     pub fn set_minimum_bond(env: Env, amount: i128) {
         let admin = read_admin(&env);
         admin.require_auth();
+        if amount < 0 {
+            panic_with_error!(&env, OracleError::BondTooLow);
+        }
         write_minimum_bond(&env, &amount);
     }
 
@@ -157,6 +160,13 @@ impl OracleHandlerContract {
 
         let mut node = read_oracle(&env, &pubkey);
         node.operator.require_auth();
+
+        if amount <= 0 {
+            panic_with_error!(&env, OracleError::BondTooLow);
+        }
+        if !has_usdc_token(&env) {
+            panic_with_error!(&env, OracleError::Unauthorized);
+        }
 
         let min_bond = read_minimum_bond(&env);
         let usdc_token = read_usdc_token(&env);
@@ -193,8 +203,11 @@ impl OracleHandlerContract {
         let mut node = read_oracle(&env, &pubkey);
         node.operator.require_auth();
 
-        if amount > node.stake {
+        if amount <= 0 || amount > node.stake {
             panic_with_error!(&env, OracleError::InsufficientBond);
+        }
+        if !has_usdc_token(&env) {
+            panic_with_error!(&env, OracleError::Unauthorized);
         }
 
         let usdc_token = read_usdc_token(&env);
@@ -227,6 +240,9 @@ impl OracleHandlerContract {
     pub fn set_reward_per_reading(env: Env, amount: i128) {
         let admin = read_admin(&env);
         admin.require_auth();
+        if amount < 0 {
+            panic_with_error!(&env, OracleError::Unauthorized);
+        }
         write_reward_per_reading(&env, &amount);
     }
 
@@ -239,6 +255,13 @@ impl OracleHandlerContract {
     pub fn fund_reward_pool(env: Env, amount: i128) {
         let admin = read_admin(&env);
         admin.require_auth();
+
+        if amount <= 0 {
+            panic_with_error!(&env, OracleError::RewardPoolInsufficient);
+        }
+        if !has_usdc_token(&env) {
+            panic_with_error!(&env, OracleError::Unauthorized);
+        }
 
         let usdc_token = read_usdc_token(&env);
         let _: () = env.invoke_contract(
@@ -263,6 +286,9 @@ impl OracleHandlerContract {
     pub fn set_price(env: Env, price: i128) {
         let admin = read_admin(&env);
         admin.require_auth();
+        if price <= 0 {
+            panic_with_error!(&env, OracleError::InvalidMeterReading);
+        }
         write_price(&env, price);
         env.events()
             .publish((symbol_short!("orcl"), symbol_short!("prce")), (price,));
@@ -282,6 +308,9 @@ impl OracleHandlerContract {
 
         if node.rewards <= 0 {
             panic_with_error!(&env, OracleError::NoRewardsToClaim);
+        }
+        if !has_usdc_token(&env) {
+            panic_with_error!(&env, OracleError::Unauthorized);
         }
 
         let amount = node.rewards;
@@ -315,6 +344,10 @@ impl OracleHandlerContract {
     ) {
         let admin = read_admin(&env);
         admin.require_auth();
+
+        if capacity_mw == 0 {
+            panic_with_error!(&env, OracleError::InvalidMeterReading);
+        }
 
         let binding = MeterBinding {
             meter_id: meter_id.clone(),
@@ -372,7 +405,8 @@ impl OracleHandlerContract {
         }
 
         let meter = read_meter(&env, &meter_id);
-        if mwh > meter.capacity_mw * 24 {
+        let max_mwh = meter.capacity_mw.saturating_mul(24);
+        if mwh == 0 || mwh > max_mwh {
             panic_with_error!(&env, OracleError::InvalidMeterReading);
         }
 
@@ -399,6 +433,11 @@ impl OracleHandlerContract {
         let mut oracle_list: soroban_sdk::Vec<BytesN<32>> = soroban_sdk::Vec::new(&env);
         for i in 0..signatures.len() {
             let (pubkey, sig) = signatures.get(i).unwrap();
+            for j in 0..oracle_list.len() {
+                if oracle_list.get(j).unwrap() == pubkey {
+                    panic_with_error!(&env, OracleError::InvalidSignature);
+                }
+            }
             if !has_oracle(&env, &pubkey) {
                 panic_with_error!(&env, OracleError::InvalidSignature);
             }
@@ -420,6 +459,9 @@ impl OracleHandlerContract {
             _ => FuelType::Other,
         };
 
+        if !has_rec_token(&env) {
+            panic_with_error!(&env, OracleError::Unauthorized);
+        }
         let rec_token_addr = read_rec_token(&env);
         let token_id: u64 = env.invoke_contract(
             &rec_token_addr,
@@ -480,7 +522,7 @@ impl OracleHandlerContract {
         }
 
         let mut record = read_reading(&env, &reading_hash);
-        if record.resolved {
+        if record.disputed || record.resolved {
             panic_with_error!(&env, OracleError::AlreadyResolved);
         }
 

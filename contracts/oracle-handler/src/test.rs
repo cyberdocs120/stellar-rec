@@ -603,3 +603,132 @@ fn test_submit_below_threshold_rejected() {
         &make_uri(&env),
     );
 }
+
+#[test]
+#[should_panic(expected = "Error(Contract, #5)")]
+fn test_duplicate_signature_rejected() {
+    let env = Env::default();
+    let admin = Address::generate(&env);
+    env.mock_all_auths();
+
+    let usdc_token = env.register(MockToken, ());
+    let rec_token_id = env.register(MockRecToken, ());
+    let contract_id = env.register(OracleHandlerContract, (&admin,));
+    let client = OracleHandlerContractClient::new(&env, &contract_id);
+
+    client.set_rec_token(&rec_token_id);
+    client.set_usdc_token(&usdc_token);
+    client.set_threshold(&2, &2);
+
+    let mut rng = rand::thread_rng();
+    let signing_key = SigningKey::generate(&mut rng);
+    let pubkey = BytesN::from_array(&env, &signing_key.verifying_key().to_bytes());
+    let operator = Address::generate(&env);
+    client.register_oracle(&pubkey, &make_uri(&env), &operator);
+    client.deposit_bond(&pubkey, &100_000_000_000i128);
+
+    let meter_id = make_meter_id(&env, 1);
+    let receiver = Address::generate(&env);
+    client.set_meter(&meter_id, &receiver, &make_asset_id(&env, 1), &1000u64);
+
+    let mwh = 500u64;
+    let timestamp = 123456789u64;
+    let mut data = Bytes::new(&env);
+    data.append(&meter_id.clone().into());
+    data.append(&Bytes::from_slice(&env, &mwh.to_be_bytes()));
+    data.append(&Bytes::from_slice(&env, &timestamp.to_be_bytes()));
+
+    let mut data_bytes = [0u8; 48];
+    data.copy_into_slice(&mut data_bytes);
+    let sig = BytesN::from_array(&env, &signing_key.sign(&data_bytes).to_bytes());
+
+    // Same oracle signature repeated twice to game 2-of-2 threshold
+    client.submit_reading(
+        &meter_id,
+        &mwh,
+        &timestamp,
+        &vec![&env, (pubkey.clone(), sig.clone()), (pubkey, sig)],
+        &0,
+        &2024,
+        &make_uri(&env),
+    );
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #6)")]
+fn test_zero_mwh_reading_rejected() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (_admin, client) = setup_env(&env);
+    let meter_id = make_meter_id(&env, 1);
+    let receiver = Address::generate(&env);
+    client.set_meter(&meter_id, &receiver, &make_asset_id(&env, 1), &1000);
+
+    client.submit_reading(&meter_id, &0, &123, &vec![&env], &0, &2024, &make_uri(&env));
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #11)")]
+fn test_zero_bond_deposit_rejected() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (_admin, client) = setup_env(&env);
+    let usdc_token = env.register(MockToken, ());
+    client.set_usdc_token(&usdc_token);
+
+    let operator = Address::generate(&env);
+    let pubkey = make_pubkey(&env, 1);
+    client.register_oracle(&pubkey, &make_uri(&env), &operator);
+    client.deposit_bond(&pubkey, &0i128);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #8)")]
+fn test_duplicate_dispute_rejected() {
+    let env = Env::default();
+    let admin = Address::generate(&env);
+    env.mock_all_auths();
+
+    let usdc_token = env.register(MockToken, ());
+    let rec_token_id = env.register(MockRecToken, ());
+    let contract_id = env.register(OracleHandlerContract, (&admin,));
+    let client = OracleHandlerContractClient::new(&env, &contract_id);
+
+    client.set_rec_token(&rec_token_id);
+    client.set_usdc_token(&usdc_token);
+
+    let mut rng = rand::thread_rng();
+    let signing_key = SigningKey::generate(&mut rng);
+    let pubkey = BytesN::from_array(&env, &signing_key.verifying_key().to_bytes());
+    let operator = Address::generate(&env);
+    client.register_oracle(&pubkey, &make_uri(&env), &operator);
+    client.deposit_bond(&pubkey, &100_000_000_000i128);
+
+    let meter_id = make_meter_id(&env, 1);
+    let receiver = Address::generate(&env);
+    client.set_meter(&meter_id, &receiver, &make_asset_id(&env, 1), &1000u64);
+
+    let mwh = 500u64;
+    let timestamp = 123456789u64;
+    let mut data = Bytes::new(&env);
+    data.append(&meter_id.clone().into());
+    data.append(&Bytes::from_slice(&env, &mwh.to_be_bytes()));
+    data.append(&Bytes::from_slice(&env, &timestamp.to_be_bytes()));
+    let reading_hash = env.crypto().sha256(&data);
+
+    let mut data_bytes = [0u8; 48];
+    data.copy_into_slice(&mut data_bytes);
+    let sig = BytesN::from_array(&env, &signing_key.sign(&data_bytes).to_bytes());
+    client.submit_reading(
+        &meter_id,
+        &mwh,
+        &timestamp,
+        &vec![&env, (pubkey, sig)],
+        &0,
+        &2024,
+        &make_uri(&env),
+    );
+
+    client.dispute(&reading_hash.clone().into());
+    client.dispute(&reading_hash.into());
+}

@@ -109,6 +109,10 @@ pub fn read_rec_token(env: &Env) -> Address {
     env.storage().instance().get(&rec_token_key()).unwrap()
 }
 
+pub fn has_rec_token(env: &Env) -> bool {
+    env.storage().instance().has(&rec_token_key())
+}
+
 // ---------- USDC token address ----------
 
 pub fn write_usdc_token(env: &Env, addr: &Address) {
@@ -117,6 +121,10 @@ pub fn write_usdc_token(env: &Env, addr: &Address) {
 
 pub fn read_usdc_token(env: &Env) -> Address {
     env.storage().instance().get(&usdc_token_key()).unwrap()
+}
+
+pub fn has_usdc_token(env: &Env) -> bool {
+    env.storage().instance().has(&usdc_token_key())
 }
 
 // ---------- Minimum bond ----------
