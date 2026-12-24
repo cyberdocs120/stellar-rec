@@ -156,6 +156,14 @@
                       },
                       {
                         "key": {
+                          "symbol": "DispW"
+                        },
+                        "val": {
+                          "u64": 86400
+                        }
+                      },
+                      {
+                        "key": {
                           "symbol": "MinB"
                         },
                         "val": {

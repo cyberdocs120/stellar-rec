@@ -61,6 +61,10 @@ pub fn price_key() -> Symbol {
     symbol_short!("Price")
 }
 
+pub fn dispute_window_key() -> Symbol {
+    symbol_short!("DispW")
+}
+
 // ---------- Admin ----------
 
 pub fn write_admin(env: &Env, admin: &Address) {
@@ -202,6 +206,22 @@ pub fn read_price(env: &Env) -> i128 {
     env.storage().instance().get(&price_key()).unwrap_or(0)
 }
 
+// ---------- Dispute window ----------
+
+pub fn write_dispute_window(env: &Env, seconds: u64) {
+    env.storage()
+        .instance()
+        .set(&dispute_window_key(), &seconds);
+    bump_instance(env);
+}
+
+pub fn read_dispute_window(env: &Env) -> u64 {
+    env.storage()
+        .instance()
+        .get(&dispute_window_key())
+        .unwrap_or(86_400)
+}
+
 // ---------- Oracle node storage ----------
 
 pub fn oracle_storage_key(env: &Env, pubkey: &BytesN<32>) -> Bytes {
@@ -281,4 +301,26 @@ pub fn read_reading(env: &Env, reading_hash: &BytesN<32>) -> ReadingRecord {
 pub fn has_reading(env: &Env, reading_hash: &BytesN<32>) -> bool {
     let key = reading_storage_key(env, reading_hash);
     env.storage().persistent().has(&key)
+}
+
+// ---------- Reading submission timestamp ----------
+
+fn reading_submitted_at_key(env: &Env, reading_hash: &BytesN<32>) -> Bytes {
+    let mut key = Bytes::new(env);
+    key.push_back(0x31);
+    for i in 0..32 {
+        key.push_back(reading_hash.get(i).unwrap());
+    }
+    key
+}
+
+pub fn write_reading_submitted_at(env: &Env, reading_hash: &BytesN<32>, timestamp: u64) {
+    let key = reading_submitted_at_key(env, reading_hash);
+    env.storage().persistent().set(&key, &timestamp);
+    bump_persistent(env, &key);
+}
+
+pub fn read_reading_submitted_at(env: &Env, reading_hash: &BytesN<32>) -> Option<u64> {
+    let key = reading_submitted_at_key(env, reading_hash);
+    env.storage().persistent().get(&key)
 }

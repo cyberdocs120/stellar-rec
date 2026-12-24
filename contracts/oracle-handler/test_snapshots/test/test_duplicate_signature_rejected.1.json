@@ -95,7 +95,7 @@
               "function_name": "register_oracle",
               "args": [
                 {
-                  "bytes": "f71291b454b34ed4367738884c87124fa561ae74c7e7edb8ac7f391cf10d738b"
+                  "bytes": "8ee267e2aafaad82fcca8a645e6f865f7736dd6430fc3cda7ca23f05c6b289d5"
                 },
                 {
                   "bytes": "68747470733a2f2f6f7261636c652e6578616d706c652e636f6d"
@@ -120,7 +120,7 @@
               "function_name": "deposit_bond",
               "args": [
                 {
-                  "bytes": "f71291b454b34ed4367738884c87124fa561ae74c7e7edb8ac7f391cf10d738b"
+                  "bytes": "8ee267e2aafaad82fcca8a645e6f865f7736dd6430fc3cda7ca23f05c6b289d5"
                 },
                 {
                   "i128": {
@@ -442,7 +442,7 @@
           "contract_data": {
             "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAITA4",
             "key": {
-              "bytes": "10f71291b454b34ed4367738884c87124fa561ae74c7e7edb8ac7f391cf10d738b"
+              "bytes": "108ee267e2aafaad82fcca8a645e6f865f7736dd6430fc3cda7ca23f05c6b289d5"
             },
             "durability": "persistent"
           }
@@ -455,7 +455,7 @@
                 "ext": "v0",
                 "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAITA4",
                 "key": {
-                  "bytes": "10f71291b454b34ed4367738884c87124fa561ae74c7e7edb8ac7f391cf10d738b"
+                  "bytes": "108ee267e2aafaad82fcca8a645e6f865f7736dd6430fc3cda7ca23f05c6b289d5"
                 },
                 "durability": "persistent",
                 "val": {
@@ -481,7 +481,7 @@
                         "symbol": "pubkey"
                       },
                       "val": {
-                        "bytes": "f71291b454b34ed4367738884c87124fa561ae74c7e7edb8ac7f391cf10d738b"
+                        "bytes": "8ee267e2aafaad82fcca8a645e6f865f7736dd6430fc3cda7ca23f05c6b289d5"
                       }
                     },
                     {
@@ -632,6 +632,14 @@
                         },
                         "val": {
                           "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM"
+                        }
+                      },
+                      {
+                        "key": {
+                          "symbol": "DispW"
+                        },
+                        "val": {
+                          "u64": 86400
                         }
                       },
                       {

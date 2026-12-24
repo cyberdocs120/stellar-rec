@@ -42,6 +42,7 @@ impl OracleHandlerContract {
         write_minimum_bond(&env, &100_000_000_000); // 100 yUSDC default
         write_reward_per_reading(&env, &1_000_000); // 0.01 yUSDC default
         write_reward_pool(&env, &0);
+        write_dispute_window(&env, 86_400); // 24 hours default
     }
 
     pub fn admin(env: Env) -> Address {
@@ -291,6 +292,23 @@ impl OracleHandlerContract {
         read_price(&env)
     }
 
+    pub fn set_dispute_window(env: Env, seconds: u64) {
+        let admin = read_admin(&env);
+        admin.require_auth();
+        write_dispute_window(&env, seconds);
+    }
+
+    pub fn dispute_window(env: Env) -> u64 {
+        read_dispute_window(&env)
+    }
+
+    pub fn get_reading(env: Env, reading_hash: BytesN<32>) -> ReadingRecord {
+        if !has_reading(&env, &reading_hash) {
+            panic_with_error!(&env, OracleError::OracleNotFound);
+        }
+        read_reading(&env, &reading_hash)
+    }
+
     pub fn claim_rewards(env: Env, pubkey: BytesN<32>) {
         if !has_oracle(&env, &pubkey) {
             panic_with_error!(&env, OracleError::OracleNotFound);
@@ -474,6 +492,7 @@ impl OracleHandlerContract {
             oracles: oracle_list,
         };
         write_reading(&env, &reading_hash, &record);
+        write_reading_submitted_at(&env, &reading_hash, env.ledger().timestamp());
 
         // Distribute rewards to participating oracles
         let reward_per = read_reward_per_reading(&env);
@@ -510,8 +529,18 @@ impl OracleHandlerContract {
             panic_with_error!(&env, OracleError::AlreadyResolved);
         }
 
+        let window = read_dispute_window(&env);
+        if window > 0 {
+            if let Some(submitted_at) = read_reading_submitted_at(&env, &reading_hash) {
+                if env.ledger().timestamp() > submitted_at.saturating_add(window) {
+                    panic_with_error!(&env, OracleError::DisputeWindowExpired);
+                }
+            }
+        }
+
         record.disputed = true;
         write_reading(&env, &reading_hash, &record);
+        write_reading_submitted_at(&env, &reading_hash, env.ledger().timestamp());
 
         env.events().publish(
             (symbol_short!("orcl"), symbol_short!("disp")),
@@ -528,6 +557,9 @@ impl OracleHandlerContract {
         }
 
         let mut record = read_reading(&env, &reading_hash);
+        if !record.disputed {
+            panic_with_error!(&env, OracleError::Unauthorized);
+        }
         if record.resolved {
             panic_with_error!(&env, OracleError::AlreadyResolved);
         }
@@ -561,6 +593,7 @@ impl OracleHandlerContract {
         }
 
         write_reading(&env, &reading_hash, &record);
+        write_reading_submitted_at(&env, &reading_hash, env.ledger().timestamp());
 
         env.events().publish(
             (symbol_short!("orcl"), symbol_short!("resd")),

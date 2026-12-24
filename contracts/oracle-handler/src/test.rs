@@ -1,5 +1,7 @@
 use soroban_sdk::{
-    contract, contractimpl, testutils::Address as _, vec, Address, Bytes, BytesN, Env, Vec,
+    contract, contractimpl,
+    testutils::{Address as _, Ledger as _},
+    vec, Address, Bytes, BytesN, Env, Vec,
 };
 
 use crate::types::FuelType;
@@ -730,5 +732,61 @@ fn test_duplicate_dispute_rejected() {
     );
 
     client.dispute(&reading_hash.clone().into());
+    client.dispute(&reading_hash.into());
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #9)")]
+fn test_dispute_window_expired_rejected() {
+    let env = Env::default();
+    let admin = Address::generate(&env);
+    env.mock_all_auths();
+
+    let usdc_token = env.register(MockToken, ());
+    let rec_token_id = env.register(MockRecToken, ());
+    let contract_id = env.register(OracleHandlerContract, (&admin,));
+    let client = OracleHandlerContractClient::new(&env, &contract_id);
+
+    client.set_rec_token(&rec_token_id);
+    client.set_usdc_token(&usdc_token);
+    client.set_dispute_window(&3600u64);
+
+    let mut rng = rand::thread_rng();
+    let signing_key = SigningKey::generate(&mut rng);
+    let pubkey = BytesN::from_array(&env, &signing_key.verifying_key().to_bytes());
+    let operator = Address::generate(&env);
+    client.register_oracle(&pubkey, &make_uri(&env), &operator);
+    client.deposit_bond(&pubkey, &100_000_000_000i128);
+
+    let meter_id = make_meter_id(&env, 1);
+    let receiver = Address::generate(&env);
+    client.set_meter(&meter_id, &receiver, &make_asset_id(&env, 1), &1000u64);
+
+    let mwh = 500u64;
+    let timestamp = 123456789u64;
+    let mut data = Bytes::new(&env);
+    data.append(&meter_id.clone().into());
+    data.append(&Bytes::from_slice(&env, &mwh.to_be_bytes()));
+    data.append(&Bytes::from_slice(&env, &timestamp.to_be_bytes()));
+    let reading_hash = env.crypto().sha256(&data);
+
+    let mut data_bytes = [0u8; 48];
+    data.copy_into_slice(&mut data_bytes);
+    let sig = BytesN::from_array(&env, &signing_key.sign(&data_bytes).to_bytes());
+    client.submit_reading(
+        &meter_id,
+        &mwh,
+        &timestamp,
+        &vec![&env, (pubkey, sig)],
+        &0,
+        &2024,
+        &make_uri(&env),
+    );
+
+    let rec = client.get_reading(&reading_hash.clone().into());
+    assert_eq!(rec.mwh, mwh);
+
+    // Advance ledger past 1-hour dispute window
+    env.ledger().set_timestamp(env.ledger().timestamp() + 3601);
     client.dispute(&reading_hash.into());
 }

@@ -73,7 +73,7 @@
               "function_name": "register_oracle",
               "args": [
                 {
-                  "bytes": "048bcaa8a6da18391270024aa06550ef0352fecc18b93432f00d1f615a4e487f"
+                  "bytes": "c5e9698b5b34f15e96eb1a2dbb6d7d17645531293c75e817aa6569e9f9cd027a"
                 },
                 {
                   "bytes": "68747470733a2f2f6f7261636c652e6578616d706c652e636f6d"
@@ -98,7 +98,7 @@
               "function_name": "deposit_bond",
               "args": [
                 {
-                  "bytes": "048bcaa8a6da18391270024aa06550ef0352fecc18b93432f00d1f615a4e487f"
+                  "bytes": "c5e9698b5b34f15e96eb1a2dbb6d7d17645531293c75e817aa6569e9f9cd027a"
                 },
                 {
                   "i128": {
@@ -389,7 +389,7 @@
           "contract_data": {
             "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAITA4",
             "key": {
-              "bytes": "10048bcaa8a6da18391270024aa06550ef0352fecc18b93432f00d1f615a4e487f"
+              "bytes": "10c5e9698b5b34f15e96eb1a2dbb6d7d17645531293c75e817aa6569e9f9cd027a"
             },
             "durability": "persistent"
           }
@@ -402,7 +402,7 @@
                 "ext": "v0",
                 "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAITA4",
                 "key": {
-                  "bytes": "10048bcaa8a6da18391270024aa06550ef0352fecc18b93432f00d1f615a4e487f"
+                  "bytes": "10c5e9698b5b34f15e96eb1a2dbb6d7d17645531293c75e817aa6569e9f9cd027a"
                 },
                 "durability": "persistent",
                 "val": {
@@ -428,7 +428,7 @@
                         "symbol": "pubkey"
                       },
                       "val": {
-                        "bytes": "048bcaa8a6da18391270024aa06550ef0352fecc18b93432f00d1f615a4e487f"
+                        "bytes": "c5e9698b5b34f15e96eb1a2dbb6d7d17645531293c75e817aa6569e9f9cd027a"
                       }
                     },
                     {
@@ -612,7 +612,7 @@
                       "val": {
                         "vec": [
                           {
-                            "bytes": "048bcaa8a6da18391270024aa06550ef0352fecc18b93432f00d1f615a4e487f"
+                            "bytes": "c5e9698b5b34f15e96eb1a2dbb6d7d17645531293c75e817aa6569e9f9cd027a"
                           }
                         ]
                       }
@@ -670,6 +670,37 @@
         {
           "contract_data": {
             "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAITA4",
+            "key": {
+              "bytes": "31e2b30d5cb3f2c1565e2cd970b32a0a283cbca0595405896876df0f9186a61d75"
+            },
+            "durability": "persistent"
+          }
+        },
+        [
+          {
+            "last_modified_ledger_seq": 0,
+            "data": {
+              "contract_data": {
+                "ext": "v0",
+                "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAITA4",
+                "key": {
+                  "bytes": "31e2b30d5cb3f2c1565e2cd970b32a0a283cbca0595405896876df0f9186a61d75"
+                },
+                "durability": "persistent",
+                "val": {
+                  "u64": 0
+                }
+              }
+            },
+            "ext": "v0"
+          },
+          518400
+        ]
+      ],
+      [
+        {
+          "contract_data": {
+            "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAITA4",
             "key": "ledger_key_contract_instance",
             "durability": "persistent"
           }
@@ -695,6 +726,14 @@
                         },
                         "val": {
                           "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM"
+                        }
+                      },
+                      {
+                        "key": {
+                          "symbol": "DispW"
+                        },
+                        "val": {
+                          "u64": 86400
                         }
                       },
                       {
