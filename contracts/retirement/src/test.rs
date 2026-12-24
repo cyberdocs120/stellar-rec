@@ -288,3 +288,32 @@ fn test_admin_functions() {
     client.set_retirement_fee(&fee);
     assert_eq!(client.retirement_fee(), fee);
 }
+
+#[test]
+fn test_receipt_count_and_inverted_prove_claim() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let admin = Address::generate(&env);
+    let retirer = Address::generate(&env);
+
+    let rec_id = env.register(mock_rec_token::MockRecToken, (&admin,));
+    let mock_rec = mock_rec_token::MockRecTokenClient::new(&env, &rec_id);
+    mock_rec.set_owner(&retirer);
+
+    let contract_id = env.register(RetirementContract, (&admin,));
+    let client = RetirementContractClient::new(&env, &contract_id);
+    client.set_rec_token(&rec_id);
+    client.set_retirement_fee(&0i128);
+
+    assert_eq!(client.receipt_count(), 0);
+    client.retire(
+        &retirer,
+        &Vec::from_array(&env, [1u64]),
+        &make_claim_data(&env),
+    );
+    assert_eq!(client.receipt_count(), 1);
+
+    // Inverted period returns empty without error
+    let empty = client.prove_claim(&retirer, &2_000_000u64, &1_000_000u64);
+    assert_eq!(empty.len(), 0);
+}

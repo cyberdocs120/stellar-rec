@@ -226,6 +226,10 @@ impl RetirementContract {
         receipt_id
     }
 
+    pub fn receipt_count(env: Env) -> u64 {
+        read_receipt_counter(&env)
+    }
+
     pub fn get_retirement_receipt(env: Env, receipt_id: BytesN<32>) -> RetirementReceipt {
         if !has_receipt(&env, &receipt_id) {
             panic_with_error!(&env, RetirementError::ReceiptNotFound);
@@ -243,8 +247,11 @@ impl RetirementContract {
         period_start: u64,
         period_end: u64,
     ) -> Vec<RetirementReceipt> {
-        let counter = read_receipt_counter(&env);
         let mut results: Vec<RetirementReceipt> = Vec::new(&env);
+        if period_end < period_start {
+            return results;
+        }
+        let counter = read_receipt_counter(&env);
 
         for i in 1..=counter {
             let rid = compute_receipt_id(&env, i);
