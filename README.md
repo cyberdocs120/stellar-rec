@@ -110,6 +110,10 @@ stellar-rec/
         ├── Cargo.toml
         └── src/
             └── lib.rs              # End-to-end multi-contract scenarios
+
+├── scripts/                        # Build & deployment automation
+│   ├── build.sh                    # Compile release WASM artifacts
+│   └── deploy.sh                   # Deploy & wire contracts on Stellar
 ```
 
 ### Workspace Architecture
@@ -1200,6 +1204,7 @@ cargo test -p integration-tests
 | `token_metadata` | `(token_id: u64)` | `RecMetadata` | Anyone |
 | `tokens_by_owner` | `(owner: Address, start: u64, limit: u64)` | `Vec<u64>` | Anyone |
 | `total_supply` | `()` | `u64` | Anyone |
+| `upgrade` | `(new_wasm_hash: BytesN<32>)` | `()` | Admin |
 
 ### Oracle Handler Contract
 
@@ -1214,12 +1219,15 @@ cargo test -p integration-tests
 | `set_threshold` | `(n: u32, d: u32)` | `()` | Admin |
 | `set_meter` | `(meter_id: BytesN<32>, receiver: Address, asset_id: BytesN<32>, capacity_mw: u64)` | `()` | Admin |
 | `submit_reading` | `(meter_id: BytesN<32>, mwh: u64, generation_timestamp: u64, signatures: Vec<(BytesN<32>, BytesN<64>)>, fuel_type: u32, vintage_year: u32, metadata_uri: Bytes)` | `u64` (`token_id`) | Anyone (valid oracle sigs) |
-| `dispute` | `(reading_hash: BytesN<32>)` | `()` | Anyone |
+| `dispute` | `(reading_hash: BytesN<32>)` | `()` | Anyone (within dispute window) |
 | `resolve_dispute` | `(reading_hash: BytesN<32>, outcome: bool)` | `()` | Admin |
+| `get_reading` | `(reading_hash: BytesN<32>)` | `ReadingRecord` | Anyone |
+| `set_dispute_window` / `dispute_window` | `(seconds: u64)` / `()` | `()` / `u64` | Admin / Anyone |
 | `set_price` / `get_price` | `(price: i128)` / `()` | `()` / `i128` | Admin / Anyone |
 | `fund_reward_pool` | `(amount: i128)` | `()` | Admin |
 | `pause` / `resume` | `()` | `()` | Admin |
 | `oracle_count` | `()` | `u32` | Anyone |
+| `upgrade` | `(new_wasm_hash: BytesN<32>)` | `()` | Admin |
 
 ### Marketplace Contract
 
@@ -1242,6 +1250,7 @@ cargo test -p integration-tests
 | `get_cfd` | `(position_id: u64)` | `CfDPosition` | Anyone |
 | `get_best_bid` / `get_best_ask` | `()` | `Option<Order>` | Anyone |
 | `get_buy_orders` / `get_sell_orders` | `()` | `Vec<Order>` | Anyone |
+| `upgrade` | `(new_wasm_hash: BytesN<32>)` | `()` | Admin |
 
 ### Retirement Contract
 
@@ -1257,6 +1266,7 @@ cargo test -p integration-tests
 | `is_verifier` | `(verifier: Address)` | `bool` | Anyone |
 | `set_retirement_fee` | `(fee: i128)` | `()` | Admin |
 | `pause` / `resume` | `()` | `()` | Admin |
+| `upgrade` | `(new_wasm_hash: BytesN<32>)` | `()` | Admin |
 
 ---
 
