@@ -34,6 +34,81 @@ fn transfer_usdc(env: &Env, usdc_id: &Address, from: &Address, to: &Address, amo
     );
 }
 
+fn checked_notional(env: &Env, qty: u64, price: i128) -> i128 {
+    (qty as i128)
+        .checked_mul(price)
+        .unwrap_or_else(|| panic_with_error!(env, MarketError::InvalidQuantity))
+}
+
+fn min_initial_collateral(env: &Env, qty: u64, strike: i128) -> i128 {
+    let notional = checked_notional(env, qty, strike);
+    notional * (INITIAL_MARGIN_BPS as i128) / 10000
+}
+
+fn deduct_collateral(env: &Env, current: i128, amount: i128, min_collateral: i128) -> i128 {
+    if amount > current {
+        panic_with_error!(env, MarketError::InsufficientCollateral);
+    }
+    let remaining = current - amount;
+    if remaining < min_collateral {
+        panic_with_error!(env, MarketError::CollateralBelowMaintenance);
+    }
+    remaining
+}
+
+fn settle_cfd_payout(
+    env: &Env,
+    position: &mut CfDPosition,
+    spot_price: i128,
+    final_state: PositionState,
+) -> i128 {
+    let diff = spot_price - position.strike_price;
+    let payoff = checked_notional(env, position.quantity, diff);
+
+    let usdc_id = read_usdc_token(env);
+    let mut final_a = position.collateral_a;
+    let mut final_b = position.collateral_b;
+
+    if payoff > 0 {
+        if payoff > final_a {
+            final_b += final_a;
+            final_a = 0;
+        } else {
+            final_a -= payoff;
+            final_b += payoff;
+        }
+    } else if payoff < 0 {
+        let abs_payoff = -payoff;
+        if abs_payoff > final_b {
+            final_a += final_b;
+            final_b = 0;
+        } else {
+            final_b -= abs_payoff;
+            final_a += abs_payoff;
+        }
+    }
+
+    let contract_addr = env.current_contract_address();
+    if final_a > 0 {
+        transfer_usdc(
+            env,
+            &usdc_id,
+            &contract_addr,
+            &position.counterparty_a,
+            final_a,
+        );
+    }
+    if final_b > 0 {
+        let b_addr = position.counterparty_b.clone().unwrap();
+        transfer_usdc(env, &usdc_id, &contract_addr, &b_addr, final_b);
+    }
+
+    position.state = final_state;
+    position.last_mtm_timestamp = env.ledger().timestamp();
+    position.mtm_value = payoff;
+    payoff
+}
+
 #[contract]
 pub struct MarketplaceContract;
 
@@ -144,6 +219,13 @@ impl MarketplaceContract {
 
         if read_paused(&env) {
             panic_with_error!(&env, MarketError::ContractPaused);
+        }
+
+        if price <= 0 {
+            panic_with_error!(&env, MarketError::PriceMismatch);
+        }
+        if qty == 0 {
+            panic_with_error!(&env, MarketError::InvalidQuantity);
         }
 
         let counter = read_order_counter(&env) + 1;
@@ -257,7 +339,7 @@ impl MarketplaceContract {
             sell.remaining_qty
         };
         let fill_price = sell.price;
-        let fill_value = fill_price * (fill_qty as i128);
+        let fill_value = checked_notional(&env, fill_qty, fill_price);
         let fee_rate = read_fee_rate(&env);
         let fee = fill_value * (fee_rate as i128) / 10000;
 
@@ -337,8 +419,7 @@ impl MarketplaceContract {
             panic_with_error!(&env, MarketError::InvalidQuantity);
         }
 
-        let notional = (qty as i128) * strike;
-        let min_collateral = notional * (INITIAL_MARGIN_BPS as i128) / 10000;
+        let min_collateral = min_initial_collateral(&env, qty, strike);
         if collateral < min_collateral {
             panic_with_error!(&env, MarketError::InsufficientCollateral);
         }
@@ -400,8 +481,7 @@ impl MarketplaceContract {
             panic_with_error!(&env, MarketError::InsufficientCollateral);
         }
 
-        let notional = (position.quantity as i128) * position.strike_price;
-        let min_collateral = notional * (INITIAL_MARGIN_BPS as i128) / 10000;
+        let min_collateral = min_initial_collateral(&env, position.quantity, position.strike_price);
         if collateral < min_collateral {
             panic_with_error!(&env, MarketError::InsufficientCollateral);
         }
@@ -429,6 +509,47 @@ impl MarketplaceContract {
                 position.quantity,
                 position.settlement_date,
             ),
+        );
+    }
+
+    pub fn cancel_cfd(env: Env, caller: Address, position_id: u64) {
+        caller.require_auth();
+
+        if read_paused(&env) {
+            panic_with_error!(&env, MarketError::ContractPaused);
+        }
+
+        if !has_position(&env, position_id) {
+            panic_with_error!(&env, MarketError::PositionNotFound);
+        }
+
+        let mut position = read_position(&env, position_id);
+        if position.state != PositionState::Pending {
+            panic_with_error!(&env, MarketError::PositionNotActive);
+        }
+        if position.counterparty_a != caller {
+            panic_with_error!(&env, MarketError::Unauthorized);
+        }
+
+        let refund = position.collateral_a;
+        position.collateral_a = 0;
+        position.state = PositionState::Expired;
+        write_position(&env, position_id, &position);
+
+        if refund > 0 {
+            let usdc_id = read_usdc_token(&env);
+            transfer_usdc(
+                &env,
+                &usdc_id,
+                &env.current_contract_address(),
+                &caller,
+                refund,
+            );
+        }
+
+        env.events().publish(
+            (symbol_short!("mkt"), symbol_short!("cfdc")),
+            (position_id, caller, refund),
         );
     }
 
@@ -495,28 +616,13 @@ impl MarketplaceContract {
             panic_with_error!(&env, MarketError::InsufficientCollateral);
         }
 
+        let min_collateral = min_initial_collateral(&env, position.quantity, position.strike_price);
         if caller == position.counterparty_a {
-            if amount > position.collateral_a {
-                panic_with_error!(&env, MarketError::InsufficientCollateral);
-            }
-            let remaining = position.collateral_a - amount;
-            let notional = (position.quantity as i128) * position.strike_price;
-            let min_collateral = notional * (INITIAL_MARGIN_BPS as i128) / 10000;
-            if remaining < min_collateral {
-                panic_with_error!(&env, MarketError::CollateralBelowMaintenance);
-            }
-            position.collateral_a = remaining;
+            position.collateral_a =
+                deduct_collateral(&env, position.collateral_a, amount, min_collateral);
         } else if Some(caller.clone()) == position.counterparty_b {
-            if amount > position.collateral_b {
-                panic_with_error!(&env, MarketError::InsufficientCollateral);
-            }
-            let remaining = position.collateral_b - amount;
-            let notional = (position.quantity as i128) * position.strike_price;
-            let min_collateral = notional * (INITIAL_MARGIN_BPS as i128) / 10000;
-            if remaining < min_collateral {
-                panic_with_error!(&env, MarketError::CollateralBelowMaintenance);
-            }
-            position.collateral_b = remaining;
+            position.collateral_b =
+                deduct_collateral(&env, position.collateral_b, amount, min_collateral);
         } else {
             panic_with_error!(&env, MarketError::Unauthorized);
         }
@@ -575,62 +681,7 @@ impl MarketplaceContract {
             panic_with_error!(&env, MarketError::PriceMismatch);
         }
 
-        let strike = position.strike_price;
-        let qty = position.quantity as i128;
-        let diff = spot_price - strike;
-        let payoff = diff * qty;
-
-        let usdc_id = read_usdc_token(&env);
-        let mut final_a = position.collateral_a;
-        let mut final_b = position.collateral_b;
-
-        if payoff > 0 {
-            // A pays B
-            if payoff > final_a {
-                // A is bankrupt
-                final_b += final_a;
-                final_a = 0;
-            } else {
-                final_a -= payoff;
-                final_b += payoff;
-            }
-        } else if payoff < 0 {
-            // B pays A
-            let abs_payoff = -payoff;
-            if abs_payoff > final_b {
-                // B is bankrupt
-                final_a += final_b;
-                final_b = 0;
-            } else {
-                final_b -= abs_payoff;
-                final_a += abs_payoff;
-            }
-        }
-
-        // Return collateral to parties
-        if final_a > 0 {
-            transfer_usdc(
-                &env,
-                &usdc_id,
-                &env.current_contract_address(),
-                &position.counterparty_a,
-                final_a,
-            );
-        }
-        if final_b > 0 {
-            let b_addr = position.counterparty_b.clone().unwrap();
-            transfer_usdc(
-                &env,
-                &usdc_id,
-                &env.current_contract_address(),
-                &b_addr,
-                final_b,
-            );
-        }
-
-        position.state = PositionState::Settled;
-        position.last_mtm_timestamp = env.ledger().timestamp();
-        position.mtm_value = payoff;
+        let payoff = settle_cfd_payout(&env, &mut position, spot_price, PositionState::Settled);
         write_position(&env, position_id, &position);
 
         env.events().publish(
@@ -663,77 +714,26 @@ impl MarketplaceContract {
             ().into_val(&env),
         );
 
-        let strike = position.strike_price;
-        let qty = position.quantity as i128;
-        let diff = spot_price - strike;
-        let payoff = diff * qty;
+        if spot_price <= 0 {
+            panic_with_error!(&env, MarketError::PriceMismatch);
+        }
 
-        let notional = (position.quantity as i128) * position.strike_price;
+        let diff = spot_price - position.strike_price;
+        let payoff = checked_notional(&env, position.quantity, diff);
+
+        let notional = checked_notional(&env, position.quantity, position.strike_price);
         let mm_bps = position.maintenance_margin_bps as i128;
         let mm_amount = notional * mm_bps / 10000;
 
-        // Current value of A's collateral after unrealized P&L
+        // Current value of each party's collateral after unrealized P&L
         let current_val_a = position.collateral_a - payoff;
         let current_val_b = position.collateral_b + payoff;
 
-        let mut liquidatable = false;
-        if current_val_a < mm_amount || current_val_b < mm_amount {
-            liquidatable = true;
+        if current_val_a >= mm_amount && current_val_b >= mm_amount {
+            panic_with_error!(&env, MarketError::InsufficientCollateral);
         }
 
-        if !liquidatable {
-            panic_with_error!(&env, MarketError::InsufficientCollateral); // Not liquidatable yet
-        }
-
-        // Settlement logic (same as settle_cfd but marks as liquidated)
-        let usdc_id = read_usdc_token(&env);
-        let mut final_a = position.collateral_a;
-        let mut final_b = position.collateral_b;
-
-        if payoff > 0 {
-            if payoff > final_a {
-                final_b += final_a;
-                final_a = 0;
-            } else {
-                final_a -= payoff;
-                final_b += payoff;
-            }
-        } else if payoff < 0 {
-            let abs_payoff = -payoff;
-            if abs_payoff > final_b {
-                final_a += final_b;
-                final_b = 0;
-            } else {
-                final_b -= abs_payoff;
-                final_a += abs_payoff;
-            }
-        }
-
-        // In liquidation, the liquidator might get a small reward?
-        // For now, just settle it.
-        if final_a > 0 {
-            transfer_usdc(
-                &env,
-                &usdc_id,
-                &env.current_contract_address(),
-                &position.counterparty_a,
-                final_a,
-            );
-        }
-        if final_b > 0 {
-            let b_addr = position.counterparty_b.clone().unwrap();
-            transfer_usdc(
-                &env,
-                &usdc_id,
-                &env.current_contract_address(),
-                &b_addr,
-                final_b,
-            );
-        }
-
-        position.state = PositionState::Liquidated;
-        position.last_mtm_timestamp = env.ledger().timestamp();
-        position.mtm_value = payoff;
+        settle_cfd_payout(&env, &mut position, spot_price, PositionState::Liquidated);
         write_position(&env, position_id, &position);
 
         env.events().publish(

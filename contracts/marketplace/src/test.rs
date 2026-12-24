@@ -690,3 +690,106 @@ fn test_cfd_nonexistent_position_rejected() {
     let caller = Address::generate(&env);
     client.accept_cfd(&caller, &999u64, &100_000_000i128);
 }
+
+#[test]
+fn test_cancel_pending_cfd_refunds_collateral() {
+    setup_cfd!(env, client, _admin, _usdc_id);
+
+    let producer = Address::generate(&env);
+    let strike = 40_000_000i128;
+    let qty = 5_000u64;
+    let expiry = env.ledger().timestamp() + 86400;
+    let collateral = (qty as i128) * strike * 1500 / 10000;
+
+    let pos_id = client.open_cfd(&producer, &strike, &qty, &expiry, &collateral);
+    client.cancel_cfd(&producer, &pos_id);
+
+    let pos = client.get_cfd(&pos_id);
+    assert_eq!(pos.state, crate::PositionState::Expired);
+    assert_eq!(pos.collateral_a, 0);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #12)")]
+fn test_cancel_active_cfd_rejected() {
+    setup_cfd!(env, client, _admin, _usdc_id);
+
+    let producer = Address::generate(&env);
+    let offtaker = Address::generate(&env);
+    let strike = 40_000_000i128;
+    let qty = 5_000u64;
+    let expiry = env.ledger().timestamp() + 86400;
+    let collateral = (qty as i128) * strike * 1500 / 10000;
+
+    let pos_id = client.open_cfd(&producer, &strike, &qty, &expiry, &collateral);
+    client.accept_cfd(&offtaker, &pos_id, &collateral);
+    client.cancel_cfd(&producer, &pos_id);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #1)")]
+fn test_cancel_cfd_non_creator_rejected() {
+    setup_cfd!(env, client, _admin, _usdc_id);
+
+    let producer = Address::generate(&env);
+    let other = Address::generate(&env);
+    let strike = 40_000_000i128;
+    let qty = 5_000u64;
+    let expiry = env.ledger().timestamp() + 86400;
+    let collateral = (qty as i128) * strike * 1500 / 10000;
+
+    let pos_id = client.open_cfd(&producer, &strike, &qty, &expiry, &collateral);
+    client.cancel_cfd(&other, &pos_id);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #4)")]
+fn test_place_order_invalid_price_rejected() {
+    setup!(env, client, _admin);
+    env.mock_all_auths();
+    let trader = Address::generate(&env);
+    client.place_order(
+        &trader,
+        &crate::OrderSide::Buy,
+        &0i128,
+        &10u64,
+        &crate::OrderRestriction::None,
+        &None,
+    );
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #8)")]
+fn test_place_order_zero_qty_rejected() {
+    setup!(env, client, _admin);
+    env.mock_all_auths();
+    let trader = Address::generate(&env);
+    client.place_order(
+        &trader,
+        &crate::OrderSide::Sell,
+        &10_000_000i128,
+        &0u64,
+        &crate::OrderRestriction::None,
+        &None,
+    );
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #4)")]
+fn test_liquidate_invalid_spot_price_rejected() {
+    setup_cfd_full!(env, client, _admin, _usdc_id, oracle_id);
+
+    let producer = Address::generate(&env);
+    let offtaker = Address::generate(&env);
+    let strike = 40_000_000i128;
+    let qty = 5_000u64;
+    let expiry = env.ledger().timestamp() + 86400 * 365;
+    let collateral = (qty as i128) * strike * 1500 / 10000;
+
+    let pos_id = client.open_cfd(&producer, &strike, &qty, &expiry, &collateral);
+    client.accept_cfd(&offtaker, &pos_id, &collateral);
+
+    // Oracle price defaults to 0 (uninitialized), liquidation must reject with PriceMismatch (#4)
+    let _ = oracle_id;
+    client.liquidate(&offtaker, &pos_id);
+}

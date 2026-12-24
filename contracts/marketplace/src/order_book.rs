@@ -3,94 +3,87 @@ use soroban_sdk::{Env, Vec};
 use crate::storage::*;
 use crate::types::*;
 
-pub fn buy_orders(env: &Env) -> Vec<Order> {
+fn is_better_order(candidate: &Order, current: &Order, descending: bool) -> bool {
+    if descending {
+        candidate.price > current.price
+            || (candidate.price == current.price && candidate.timestamp < current.timestamp)
+    } else {
+        candidate.price < current.price
+            || (candidate.price == current.price && candidate.timestamp < current.timestamp)
+    }
+}
+
+fn open_orders_by_side(env: &Env, side: OrderSide) -> Vec<Order> {
     let counter = read_order_counter(env);
     let mut orders: Vec<Order> = Vec::new(env);
 
     for id in 1..=counter {
         if has_order(env, id) {
             let order = read_order(env, id);
-            if order.side == OrderSide::Buy
-                && order.status == OrderStatus::Open
-                && order.remaining_qty > 0
-            {
+            if order.side == side && order.status == OrderStatus::Open && order.remaining_qty > 0 {
                 orders.push_back(order);
             }
         }
     }
 
-    let n = orders.len();
-    if n <= 1 {
+    orders
+}
+
+fn sorted_orders(env: &Env, side: OrderSide, descending: bool) -> Vec<Order> {
+    let mut orders = open_orders_by_side(env, side);
+    if orders.len() <= 1 {
         return orders;
     }
 
     let mut sorted: Vec<Order> = Vec::new(env);
     while !orders.is_empty() {
         let mut best_idx = 0u32;
-        let mut best_price = orders.get(0).unwrap().price;
-        let mut best_ts = orders.get(0).unwrap().timestamp;
+        let mut best = orders.get(0).unwrap();
         for i in 1..orders.len() {
             let cur = orders.get(i).unwrap();
-            if cur.price > best_price || (cur.price == best_price && cur.timestamp < best_ts) {
-                best_price = cur.price;
-                best_ts = cur.timestamp;
+            if is_better_order(&cur, &best, descending) {
+                best = cur;
                 best_idx = i;
             }
         }
-        let best = orders.get(best_idx).unwrap();
         orders.remove(best_idx);
         sorted.push_back(best);
     }
     sorted
+}
+
+fn best_order(env: &Env, side: OrderSide, descending: bool) -> Option<Order> {
+    let counter = read_order_counter(env);
+    let mut best: Option<Order> = None;
+
+    for id in 1..=counter {
+        if has_order(env, id) {
+            let order = read_order(env, id);
+            if order.side == side && order.status == OrderStatus::Open && order.remaining_qty > 0 {
+                best = match best {
+                    None => Some(order),
+                    Some(cur) if is_better_order(&order, &cur, descending) => Some(order),
+                    Some(cur) => Some(cur),
+                };
+            }
+        }
+    }
+
+    best
+}
+
+pub fn buy_orders(env: &Env) -> Vec<Order> {
+    sorted_orders(env, OrderSide::Buy, true)
 }
 
 pub fn sell_orders(env: &Env) -> Vec<Order> {
-    let counter = read_order_counter(env);
-    let mut orders: Vec<Order> = Vec::new(env);
-
-    for id in 1..=counter {
-        if has_order(env, id) {
-            let order = read_order(env, id);
-            if order.side == OrderSide::Sell
-                && order.status == OrderStatus::Open
-                && order.remaining_qty > 0
-            {
-                orders.push_back(order);
-            }
-        }
-    }
-
-    let n = orders.len();
-    if n <= 1 {
-        return orders;
-    }
-
-    let mut sorted: Vec<Order> = Vec::new(env);
-    while !orders.is_empty() {
-        let mut best_idx = 0u32;
-        let mut best_price = orders.get(0).unwrap().price;
-        let mut best_ts = orders.get(0).unwrap().timestamp;
-        for i in 1..orders.len() {
-            let cur = orders.get(i).unwrap();
-            if cur.price < best_price || (cur.price == best_price && cur.timestamp < best_ts) {
-                best_price = cur.price;
-                best_ts = cur.timestamp;
-                best_idx = i;
-            }
-        }
-        let best = orders.get(best_idx).unwrap();
-        orders.remove(best_idx);
-        sorted.push_back(best);
-    }
-    sorted
+    sorted_orders(env, OrderSide::Sell, false)
 }
 
 pub fn best_bid(env: &Env) -> Option<Order> {
-    let buys = buy_orders(env);
-    buys.first()
+    best_order(env, OrderSide::Buy, true)
 }
 
 pub fn best_ask(env: &Env) -> Option<Order> {
-    let sells = sell_orders(env);
-    sells.first()
+    best_order(env, OrderSide::Sell, false)
 }
